@@ -6,6 +6,12 @@ __pycache__/
 # Distribution / Build
 build/
 dist/
+dist_pyinstaller/
+build_310/
+build_onefile/
+build_onefile_noconsole/
+*.build/
+*.dist/
 *.spec
 
 # IDE / Editor
