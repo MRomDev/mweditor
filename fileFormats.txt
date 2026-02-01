@@ -1,0 +1,151 @@
+-----------------------------------------------
+Dictionary<> and List<> construction
+TT NN .. NN
+TT TT - type(52 FF - dictionary<>, 53 FF - list<>)
+NN .. NN - entries type()
+
+EE F1 E9 FD - String type
+
+Example
+
+52 FF EE F1 E9 FD EE F1 E9 FD - Dictionary<String, String>
+
+53 FF EE F1 E9 FD - List<String>
+-----------------------------------------------
+Float(Data Type FF 6B D7 3E 6E)
+-----------------------------------------------
+7E XX YY .. YY NN NN NN NN FF 6B D7 3E 6E VV VV
+VV VV 7B
+
+7E - Start byte
+XX - Section length
+YY .. YY - Section name
+NN NN NN NN - Data section length
+FF 6B D7 3E 6E - Float data type
+VV VV VV VV - Float value
+7B - End Byte
+-----------------------------------------------
+Int(Data Type FF 56 08 A8 E2)
+-----------------------------------------------
+7E XX YY .. YY NN NN NN NN FF 56 08 A8 E2 DD DD
+DD DD 7B
+
+7E - Start byte
+XX - Section length
+YY .. YY - Section name
+NN NN NN NN - Data section length
+FF 56 08 A8 E2 - Int32 Type
+DD DD DD DD - Int32 value
+7B - End Byte
+-----------------------------------------------
+String(Data Type FF EE F1 E9 FD)
+-----------------------------------------------
+7E XX YY .. YY NN NN NN NN FF EE F1 E9 FD LL DD
+.. DD 7B
+
+7E - Start byte
+XX - Section length
+YY .. YY - Section name
+NN NN NN NN - Data section length
+FF EE F1 E9 FD - String Type
+LL - String length
+DD .. DD - String value
+7B - End Byte
+-----------------------------------------------
+Bool(Data Type FF 9C 7C 4D AD)
+-----------------------------------------------
+7E XX YY .. YY NN NN NN NN FF 6B D7 3E 6E VV 7B
+
+7E - Start byte
+XX - Section length
+YY .. YY - Section name
+NN NN NN NN - Data section length
+FF 9C 7C 4D AD - Bool type
+VV - Bool value
+7B - End Byte
+-----------------------------------------------
+Color(Data Type FF 31 4B CF 32)
+-----------------------------------------------
+7E XX YY .. YY NN NN NN NN FF 31 4B CF 32 RV RV
+RV RV GV GV GV GV BV BV BV BV AV AV AV AV FB
+
+7E - Start byte
+XX - Section length
+YY .. YY - Section name
+NN NN NN NN - Data section length
+FF 31 4B CF 32 - Color type
+RV RV RV RV - Red color float
+GV GV GV GV- Green color float
+BV BV BV BV- Blue color float
+AV AV AV AV- Alpha color floa
+FB - End byte
+-----------------------------------------------
+Vector3(Data Type FF 46 DC 66 EC)
+-----------------------------------------------
+7E XX YY .. YY NN NN NN NN FF 46 DC 66 EC XV XV
+XV XV YV YV YV YV ZV ZV ZV ZV FB
+
+7E - Start byte
+XX - Section length
+YY .. YY - Section name
+NN NN NN NN - Data section length
+FF 46 DC 66 EC - Color type
+XV XV XV XV - Red color float
+YV YV YV YV- Green color float
+ZV ZV ZV ZV- Blue color float
+FB - End byte
+-----------------------------------------------
+Transform(Data Type FF 76 FA 7A 09)
+-----------------------------------------------
+7E XX YY .. YY NN NN NN NN FF 76 FA 7A 09 04 PP
+PP PP PP PP PP PP PP PP PP PP PP QQ QQ QQ QQ QQ
+QQ QQ QQ QQ QQ QQ QQ QQ QQ QQ QQ SS SS SS SS SS
+SS SS SS SS SS SS SS SL LL .. LL 7B
+
+7E - Start byte
+XX - Section length
+YY .. YY - Section name
+NN NN NN NN - Data section length
+FF 76 FA 7A 09 - Transform type
+04 - Transform float section start
+PP PP PP PP PP PP PP PP PP PP PP PP - Vector3 float value(Position)
+QQ QQ QQ QQ QQ QQ QQ QQ QQ QQ QQ QQ QQ QQ QQ QQ - Vector4 float value(Rotation)
+SS SS SS SS SS SS SS SS SS SS SS SS - Vector3 float value(Scale)
+SL - Layer string length
+LL .. LL - Layer string
+7B - End Byte
+-----------------------------------------------
+List<String>(Data Type 53 FF EE F1 E9 FD)
+-----------------------------------------------
+7E XX YY .. YY NN NN NN NN 53 FF EE F1 E9 FD 00
+LL LL LL LL HH SS .. SS ... HH SS .. SS 7B
+
+7E - Start byte
+XX - Section length
+YY .. YY - Section name
+NN NN NN NN - Data section length
+53 FF EE F1 E9 FD - List<String> Type(53 FF - List<> EE F1 E9 - String)
+00 - Separator?
+LL LL LL LL - List length
+HH - String text length
+SS .. SS - String text
+7B - End Byte
+-----------------------------------------------
+Dictionary<String, String>(Data Type 52 FF EE F1 E9 FD EE F1 E9 FD)
+-----------------------------------------------
+7E XX YY .. YY NN NN NN NN 52 FF EE F1 E9 FD EE
+F1 E9 FD 00 00 LL LL LL LL KL KK .. KK VL VV ..
+VV ... KL KK .. KK VL VV .. VV FB
+
+7E - Start byte
+XX - Section length
+YY .. YY - Section name
+NN NN NN NN - Data section length
+52 FF EE F1 E9 FD EE F1 E9 FD - Dictionary<String, String> type
+00 00 - ?
+LL LL LL LL - Dictionary length
+KL - Key length
+KK .. KK - Key
+VL - Value length
+VV .. VV - Value
+7B - End byte

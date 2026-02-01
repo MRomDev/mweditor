@@ -1,0 +1,777 @@
+from PyQt5.QtWidgets import (
+    QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
+    QListWidget, QTableWidget, QTableWidgetItem, QLineEdit,
+    QLabel, QAction, QFileDialog, QAbstractItemView, QDialog,
+    QPushButton, QHeaderView, QInputDialog, QMessageBox
+)
+import os
+from PyQt5.QtCore import Qt
+from es2reader import ES2Reader, Vector3, Vector4, Transform
+from ui.dialogs.transform_dialog import TransformDialog
+from ui.dialogs.parts_order_dialog import PartsOrderDialog
+from ui.dialogs.amis_order_dialog import AmisOrderDialog
+from ui.dialogs.edit_array_dialog import EditArrayDialog
+from ui.dialogs.time_weather_dialog import TimeWeatherDialog
+from ui.dialogs.teleport_dialog import TeleportDialog
+from ui.dialogs.spawn_item_dialog import SpawnItemDialog
+from ui.dialogs.clean_items_dialog import CleanItemsDialog
+from ui.dialogs.report_dialog import ReportDialog
+from ui.dialogs.keys_dialog import KeysDialog
+from ui.dialogs.compare_options_dialog import CompareOptionsDialog
+from ui.dialogs.map_dialog import MapDialog
+from ui.dialogs.about_dialog import AboutDialog
+from ui.dialogs.help_dialog import HelpDialog
+from ui.data_group import DataGroup
+from ui.dialogs.filter_dialog import FilterDialog
+from ui.dialogs.edit_vector_dialog import EditVectorDialog
+from ui.dialogs.edit_transform_dialog import EditTransformDialog
+from ui.dialogs.edit_color_dialog import EditColorDialog
+from ui.dialogs.edit_dictionary_dialog import EditDictionaryDialog
+from ui.dialogs.map_dialog import MapDialog
+
+
+
+class MainWindow(QMainWindow):
+    """Main Window of the Editor"""
+
+    def __init__(self):
+        super().__init__()
+        self.data_group = DataGroup()
+        self.init_ui()
+        self.reader = ES2Reader()
+        #self.grouper = PrefixGrouper(min_prefix_len=3)
+        self.files_data = {} # {filename: data_dict}
+        self.files_visibility = {} # {filename: bool}
+        self.files_visibility = {} # {filename: bool}
+        self.file_paths = {} # {filename: full_path}
+        self.loaded_file_types = {} # {filename: type_string}
+        self.dataNavigator = {}
+        self.current_view_data = {} # Merged data for current view
+        self.saveFileName = "" # Deprecated or used for single file? Let's keep for now or track per file
+        self.filter_input = ""
+
+
+    def init_ui(self):
+        self.setWindowTitle("MWEditor")
+        # Convert DLU to pixels (multiplier ~1.75)
+        self.setGeometry(100, 100, 1006, 439)
+
+        # Create menu
+        self.create_menu()
+
+        # Central widget
+        central_widget = QWidget()
+        self.setCentralWidget(central_widget)
+
+        # Main layout
+        main_layout = QHBoxLayout()
+        central_widget.setLayout(main_layout)
+
+        # Left panel - object list
+        left_panel = QVBoxLayout()
+
+        self.object_list = QListWidget()
+        self.object_list.setMinimumWidth(330)  # 189 DLU * 1.75
+        self.object_list.itemSelectionChanged.connect(self.on_item_changed)
+        left_panel.addWidget(self.object_list)
+
+        # Filter
+        filter_layout = QHBoxLayout()
+        filter_layout.addWidget(QLabel("Search:"))
+        self.filter_input = QLineEdit()
+        self.filter_input.textChanged.connect(self.on_search_text_changed)
+        filter_layout.addWidget(self.filter_input)
+        
+        filter_btn = QPushButton("Filter")
+        filter_btn.clicked.connect(self.show_filter_dialog)
+        filter_layout.addWidget(filter_btn)
+        
+        left_panel.addLayout(filter_layout)
+
+        main_layout.addLayout(left_panel, 1)
+
+        # Right panel - entry details
+        right_panel = QVBoxLayout()
+
+        right_panel.addWidget(QLabel("Entries:"))
+
+        self.entries_table = QTableWidget()
+        self.entries_table.setColumnCount(2)
+        self.entries_table.setHorizontalHeaderLabels(["Value", "Key"])
+        self.entries_table.verticalHeader().setVisible(False) # Remove row numbers
+        self.entries_table.insertRow(0)
+        self.entries_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.entries_table.cellClicked.connect(self.on_table_click)
+        
+        header = self.entries_table.horizontalHeader()
+        header.setSectionResizeMode(0, QHeaderView.Stretch) # Value stretches
+        header.setSectionResizeMode(1, QHeaderView.ResizeToContents) # Key fits content
+        
+        right_panel.addWidget(self.entries_table)
+
+        main_layout.addLayout(right_panel, 2)
+
+        # Status bar (bottom)
+        self.statusBar().showMessage("Ready")
+
+    def create_menu(self):
+        """Create menu"""
+        menubar = self.menuBar()
+
+        # File Menu
+        file_menu = menubar.addMenu("File")
+
+        open_action = QAction("Open File", self)
+        open_action.triggered.connect(self.file_open)
+        file_menu.addAction(open_action)
+
+        open_save_action = QAction("Open Save Folder", self)
+        open_save_action.triggered.connect(self.open_save_folder)
+        file_menu.addAction(open_save_action)
+
+        self.save_action = QAction("Save All", self)
+        self.save_action.setEnabled(False)
+        self.save_action.triggered.connect(self.file_save)
+        file_menu.addAction(self.save_action)
+
+        # Submenu for saving individual files
+        self.save_submenu = file_menu.addMenu("Save Specific...")
+        self.save_submenu.setEnabled(False)
+
+        self.close_action = QAction("Close", self)
+        self.close_action.setEnabled(False)
+        self.close_action.triggered.connect(self.close_all_files)
+        file_menu.addAction(self.close_action)
+
+        file_menu.addSeparator()
+
+        explorer_action = QAction("Open in explorer", self)
+        explorer_action.setEnabled(False)
+        file_menu.addAction(explorer_action)
+
+        game_action = QAction("Launch game", self)
+        game_action.setEnabled(False) # Not implemented
+        file_menu.addAction(game_action)
+
+        game_steam_action = QAction("Launch game (steam)", self)
+        game_steam_action.setEnabled(False) # Not implemented
+        file_menu.addAction(game_steam_action)
+
+        file_menu.addSeparator()
+
+        exit_action = QAction("Exit", self)
+        exit_action.triggered.connect(self.close)
+        file_menu.addAction(exit_action)
+
+        # Tools Menu
+        tools_menu = menubar.addMenu("Tools")
+
+        teleport_action = QAction("Teleport Object", self)
+        teleport_action.triggered.connect(self.show_teleport_dialog)
+        tools_menu.addAction(teleport_action)
+
+        self.report_action = QAction("Rivett Report", self)
+        self.report_action.triggered.connect(self.show_report_dialog)
+        self.report_action.setEnabled(False)
+        tools_menu.addAction(self.report_action)
+
+        keys_action = QAction("Manage Keys", self)
+        keys_action.triggered.connect(self.show_keys_dialog)
+        tools_menu.addAction(keys_action)
+
+        time_action = QAction("Time and Weather", self)
+        time_action.triggered.connect(self.show_time_weather_dialog)
+        tools_menu.addAction(time_action)
+
+        # Items Submenu
+        items_menu = tools_menu.addMenu("Items")
+        self.spawn_action = QAction("Spawn items", self)
+        self.spawn_action.triggered.connect(self.show_spawn_dialog)
+        self.spawn_action.setEnabled(False)
+        items_menu.addAction(self.spawn_action)
+
+        cleanup_action = QAction("Clean up items", self)
+        cleanup_action.triggered.connect(self.show_cleanup_dialog)
+        items_menu.addAction(cleanup_action)
+
+        self.parts_order_action = QAction("Parts Order", self)
+        self.parts_order_action.triggered.connect(self.show_parts_order_dialog)
+        self.parts_order_action.setEnabled(False)
+        tools_menu.addAction(self.parts_order_action)
+
+        self.amis_order_action = QAction("Amis Order", self)
+        self.amis_order_action.triggered.connect(self.show_amis_order_dialog)
+        self.amis_order_action.setEnabled(False)
+        tools_menu.addAction(self.amis_order_action)
+
+        tools_menu.addSeparator()
+
+        compare_action = QAction("Compare to Save", self)
+        compare_action.triggered.connect(self.show_compare_dialog)
+        tools_menu.addAction(compare_action)
+
+        issue_action = QAction("Issue Report", self)
+        issue_action.setEnabled(False) # Not implemented
+        tools_menu.addAction(issue_action)
+
+        map_action = QAction("Map", self)
+        map_action.triggered.connect(self.show_map_dialog)
+        tools_menu.addAction(map_action)
+
+        # Options Menu
+        options_menu = menubar.addMenu("Options")
+
+        backup_action = QAction("Make Backup", self)
+        backup_action.setCheckable(True)
+        backup_action.setChecked(True)
+        options_menu.addAction(backup_action)
+
+        update_action = QAction("Check For Updates", self)
+        update_action.setCheckable(True)
+        update_action.setChecked(True)
+        options_menu.addAction(update_action)
+
+        euler_action = QAction("Use Euler Angles", self)
+        euler_action.setCheckable(True)
+        euler_action.setChecked(True)
+        options_menu.addAction(euler_action)
+
+        rawnames_action = QAction("Display Raw Names", self)
+        rawnames_action.setCheckable(True)
+        rawnames_action.setChecked(True)
+        options_menu.addAction(rawnames_action)
+
+        check_action = QAction("Check issues when saving", self)
+        check_action.setCheckable(True)
+        check_action.setChecked(True)
+        options_menu.addAction(check_action)
+
+
+
+        # Help Menu
+        help_menu = menubar.addMenu("?")
+
+        help_action = QAction("Help", self)
+        help_action.triggered.connect(self.show_help_dialog)
+        help_menu.addAction(help_action)
+
+        about_action = QAction("About", self)
+        about_action.triggered.connect(self.show_about_dialog)
+        help_menu.addAction(about_action)
+
+    #def file_open(self):
+    #    """Відкрити файл"""
+    #    filename, _ = QFileDialog.getOpenFileName(
+    #        self, "Open Save File", "", "Save Files (*.txt);;All Files (*)"
+    #    )
+
+    #    if filename:
+    #        self.saveFileName = filename
+    def file_open(self):
+        """Open a single file"""
+        filename, _ = QFileDialog.getOpenFileName(
+            self, "Open Save File", "", "Save Files (*.txt);;All Files (*)"
+        )
+
+        if filename:
+            self.load_file(filename)
+            self.save_action.setEnabled(True)
+            self.statusBar().showMessage(f"Opened: {filename}")
+            self.update_list()
+
+    def open_save_folder(self):
+        """Open save folder"""
+        directory = QFileDialog.getExistingDirectory(self, "Select Save Directory")
+        if directory:
+            # Files to look for
+            target_files = ["savefile.txt", "items2.txt", "carpart.txt", "carparts.txt", "trophies.txt"]
+            loaded_count = 0
+            for fname in target_files:
+                full_path = os.path.join(directory, fname)
+                if os.path.exists(full_path):
+                    self.load_file(full_path)
+                    loaded_count += 1
+            
+            if loaded_count > 0:
+                self.save_action.setEnabled(True)
+                self.statusBar().showMessage(f"Loaded {loaded_count} files from {directory}")
+                self.update_list()
+            else:
+                QMessageBox.warning(self, "Error", "No compatible save files found in directory.")
+
+    def load_file(self, filename):
+        """Helper to load a file into files_data"""
+        try:
+            basename = os.path.basename(filename)
+            data = self.reader.read_file(filename)
+            self.files_data[basename] = data
+            self.files_visibility[basename] = True
+            self.file_paths[basename] = filename
+            
+            # Identify ID
+            ftype = self.identify_file_type(data)
+            self.loaded_file_types[basename] = ftype
+            # print(f"Loaded {basename} as {ftype}")
+            
+            self.update_tools_state()
+            self.save_action.setEnabled(True)
+            self.close_action.setEnabled(True)
+            
+            # Add dynamic save action
+            self.save_submenu.setEnabled(True)
+            action = QAction(f"Save {basename}", self)
+            # Use default parameter to capture current filename in lambda
+            action.triggered.connect(lambda checked, fname=filename: self.save_single_file(fname))
+            self.save_submenu.addAction(action)
+            
+        except Exception as e:
+            # print(f"Error loading {filename}: {e}")
+            pass
+
+    def save_single_file(self, filename):
+        """Save a specific file"""
+        try:
+            basename = os.path.basename(filename)
+            if basename in self.files_data:
+                data = self.files_data[basename]
+                self.reader.save_file(data, filename)
+                self.statusBar().showMessage(f"Saved {basename}")
+            else:
+                QMessageBox.warning(self, "Error", f"Data for {basename} not found in memory.")
+        except Exception as e:
+            QMessageBox.critical(self, "Error Saving", str(e))
+
+    def identify_file_type(self, data):
+        """Identifies file type based on keys"""
+        for key in data.keys():
+            lower_key = key.lower()
+            if lower_key.startswith("vin"):
+                return "carparts"
+            if lower_key.startswith("player"):
+                return "savefile"
+            if lower_key.startswith("box"):
+                return "items2"
+        return "unknown"
+
+    def update_tools_state(self):
+        """Enables/Disables tools based on loaded file types"""
+        types = self.loaded_file_types.values()
+        
+        has_carparts = "carparts" in types
+        has_savefile = "savefile" in types
+        has_items2 = "items2" in types # Not strictly used for disabling yet but available
+        
+        self.report_action.setEnabled(has_carparts)
+        self.parts_order_action.setEnabled(has_savefile)
+        self.amis_order_action.setEnabled(has_savefile)
+        self.spawn_action.setEnabled(has_savefile) # items2 also relevant? Usually spawn needs savefile data for IDs?
+
+    def close_all_files(self):
+        """Closes all loaded files"""
+        self.files_data = {}
+        self.files_visibility = {}
+        self.file_paths = {}
+        self.loaded_file_types = {}
+        
+        self.object_list.clear()
+        self.entries_table.setRowCount(0)
+        self.dataNavigator = {}
+        self.current_view_data = {}
+        
+        self.update_tools_state()
+        self.save_action.setEnabled(False)
+        self.save_submenu.clear()
+        self.save_submenu.setEnabled(False)
+        self.close_action.setEnabled(False)
+        self.statusBar().showMessage("All files closed.")
+
+    def file_save(self):
+        """Save all loaded files"""
+        try:
+            for basename, data in self.files_data.items():
+                if basename in self.file_paths:
+                    path = self.file_paths[basename]
+                    self.reader.save_file(data, path)
+                    # print(f"Saved {basename} to {path}")
+            self.statusBar().showMessage("All files saved.")
+        except Exception as e:
+            QMessageBox.critical(self, "Error Saving", str(e))
+        
+    def update_list(self):
+        self.object_list.clear()
+        self.dataNavigator = {}
+        self.current_view_data = {}
+        
+        # Combine data from visible files
+        for filename, visible in self.files_visibility.items():
+            if visible and filename in self.files_data:
+                self.current_view_data.update(self.files_data[filename])
+
+        grouped_data, ungrouped_data = self.data_group.group_data(self.current_view_data)
+        
+        for key, content in grouped_data.items():
+            self.dataNavigator[self.translate_vin(key)] = {
+                "key": key,
+                "entries": content
+            }
+        for data in ungrouped_data:
+            self.dataNavigator[self.translate_vin(data)] = {
+                "key": data,
+                "entries": [data]
+            }
+        # Add to list
+        sorted_keys = sorted(self.dataNavigator.keys(), key=lambda s: s.lower())
+        for key in sorted_keys:
+            if self.filter_input.lower() in key.lower():
+                self.object_list.addItem(key)
+            else:
+                for entry in self.dataNavigator[key]["entries"]:
+                    if self.filter_input.lower() in entry.lower() or self.filter_input.lower() in self.translate_vin(entry).lower():
+                        self.object_list.addItem(entry)
+    def show_teleport_dialog(self):
+        """Show teleport dialog"""
+        dialog = TeleportDialog(self)
+        dialog.exec_()
+
+    def show_spawn_dialog(self):
+        """Show spawn items dialog"""
+        dialog = SpawnItemDialog(self)
+        dialog.exec_()
+
+    def show_time_weather_dialog(self):
+        """Show time and weather dialog"""
+        dialog = TimeWeatherDialog(self)
+        dialog.exec_()
+
+    def show_help_dialog(self):
+        """Show help dialog"""
+        dialog = HelpDialog(self)
+        dialog.exec_()
+
+    def show_about_dialog(self):
+        """Show about dialog"""
+        dialog = AboutDialog(self)
+        dialog.exec_()
+
+    def show_report_dialog(self):
+        """Show Rivett report"""
+        data = self.files_data.get("carparts.txt")
+        if not data:
+            data = self.files_data.get("carpart.txt")
+        
+        if not data:
+             QMessageBox.warning(self, "Error", "carparts.txt (or carpart.txt) not loaded")
+             return
+
+        dialog = ReportDialog(data, self)
+        if dialog.exec_() == QDialog.Accepted:
+            # Updating is passed by reference, but if we need to reload or something
+            # self.files_data["carparts.txt"] = dialog.get_data() # Not needed if dict modified in place
+            self.update_list()
+
+    def show_keys_dialog(self):
+        """Show keys management dialog"""
+        dialog = KeysDialog(self)
+        dialog.exec_()
+
+    def show_cleanup_dialog(self):
+        """Show cleanup items dialog"""
+        dialog = CleanItemsDialog(self)
+        dialog.exec_()
+
+    def show_compare_dialog(self):
+        """Show compare dialog"""
+        dialog = CompareOptionsDialog(self)
+        dialog.exec_()
+
+    def show_map_dialog(self):
+        """Show Map dialog"""
+        dialog = MapDialog(self.files_data, self)
+        dialog.exec_()
+
+    def show_parts_order_dialog(self):
+        """Show parts order dialog"""
+        target_data = self.files_data.get("savefile.txt")
+        if not target_data:
+            QMessageBox.warning(self, "Error", "savefile.txt not loaded")
+            return
+
+        dialog = PartsOrderDialog(self) # Pass data? The dialog seems to use its own logic or expects data?
+        # Checking PartsOrderDialog ... it likely modifies self.parsedData if passed or accessed via parent? 
+        # Wait, the current implementation (lines 526+) calculates stuff and modifies self.parsedData directly.
+        # I need to modify target_data instead of self.parsedData.
+        
+        if dialog.exec_() == QDialog.Accepted:
+            data = dialog.get_data()
+
+            # Your data processing logic
+            # print("Parts Order Applied:")
+            # print(f"Price: {data['price']}")
+            # print(f"Items: {data['items']}")
+
+            # Example of converting items to list of numbers
+            try:
+                item_ids = [int(x.strip()) for x in data['items'].split(',') if x.strip()]
+                price_val = int(data['price'])
+                # print(f"Parsed IDs: {item_ids}, Parsed Price: {price_val}")
+
+                # Ensure OrderYP exists
+                if "OrderYP" not in target_data:
+                     # Handle error or create?
+                     pass
+                     
+                prOrderIndex = target_data["OrderYP"]["value"] + 1
+
+                target_data["OrderYP"]["value"] = prOrderIndex
+
+                order = [f"int({int(price_val)})"]
+
+                for item_id in item_ids:
+                    order.append(f"int({item_id})")
+                target_data[f"OrderYP{prOrderIndex}"] = {
+                    "value": order,
+                    "type": "LIST"
+                }
+
+                if data["instant"]:
+                    # Instant Delivery - Use Coords
+                    try:
+                        tx = float(data["x"])
+                        ty = float(data["y"])
+                        tz = float(data["z"])
+                        target_data[f"OrderYP{prOrderIndex}ID2"] = {
+                            "value": 100000,
+                            "type": "FLOAT"
+                        }
+                        target_data[f"OrderYP{prOrderIndex}ID3"] = {
+                            "value": Transform(Vector3(tx, ty, tz), Vector4(0.027, -0.266, 0.016, 0.963), Vector3(1.0, 1.0, 1.0), 'ITEM'),
+                            "type": "TRANSFORM"
+                        }
+                    except ValueError:
+                         # Fallback or error
+                         # print("Invalid coords")
+                         pass
+                else:
+                    # Time-based Delivery
+                    target_data[f"OrderYP{prOrderIndex}ID3"] = {
+                        "value": data["time"],
+                        "type": "FLOAT"
+                    }
+                    
+                self.update_list()
+            except Exception as e:
+                # print(e)
+                pass
+    def show_amis_order_dialog(self):
+        """Show Amis order dialog"""
+        target_data = self.files_data.get("savefile.txt")
+        if not target_data:
+            QMessageBox.warning(self, "Error", "savefile.txt not loaded")
+            return
+
+        dialog = AmisOrderDialog(self)
+        if dialog.exec_() == QDialog.Accepted:
+            data = dialog.get_data()
+
+            # Your data processing logic
+            # print("Parts Order Applied:")
+            # print(f"Price: {data['price']}")
+            # print(f"Items: {data['items']}")
+
+            # Example of converting items to list of numbers
+            try:
+                item_ids = [x.strip() for x in data['items'].split(',') if x.strip()]
+                price_val = int(data['price'])
+                # print(f"Parsed IDs: {item_ids}, Parsed Price: {price_val}")
+
+                prOrderIndex = target_data["OrderAMIS"]["value"] + 1
+
+                target_data["OrderAMIS"]["value"] = prOrderIndex
+
+                order = [f"int({int(price_val)})"]
+
+                for item_id in item_ids:
+                    order.append(f"string({item_id})")
+                target_data[f"OrderAMIS{prOrderIndex}"] = {
+                    "value": order,
+                    "type": "LIST"
+                }
+                
+                if data["instant"]:
+                    # Instant Delivery - Use Coords
+                    try:
+                        tx = float(data["x"])
+                        ty = float(data["y"])
+                        tz = float(data["z"])
+                        target_data[f"OrderAMIS{prOrderIndex}ID2"] = {
+                            "value": 100000,
+                            "type": "FLOAT"
+                        }
+                        target_data[f"OrderAMIS{prOrderIndex}ID3"] = {
+                             "value": Transform(Vector3(tx, ty, tz), Vector4(0.027, -0.266, 0.016, 0.963), Vector3(1.0, 1.0, 1.0), 'ITEM'),
+                             "type": "TRANSFORM"
+                        }
+                    except ValueError:
+                         pass
+                else:
+                    # Time-based Delivery
+                    target_data[f"OrderAMIS{prOrderIndex}ID2"] = {
+                        "value": data["time"],
+                        "type": "FLOAT"
+                    }
+                    
+                self.update_list()
+            except Exception as e:
+                # print(e)
+                pass
+
+    def show_teleport_dialog(self):
+        """Show teleport dialog"""
+        dialog = TeleportDialog(self.files_data, self)
+        if dialog.exec_() == QDialog.Accepted:
+            self.on_item_changed() # Update list in case something changed
+
+    def show_filter_dialog(self):
+        """Show filter dialog"""
+        dialog = FilterDialog(self.files_visibility, self)
+        if dialog.exec_() == QDialog.Accepted:
+            self.files_visibility = dialog.get_visibility()
+            self.update_list()
+
+    def on_table_click(self, row, col):
+        try:
+            # Only allow editing Value column (index 0)
+            if col != 0:
+                return
+            
+            item = self.entries_table.item(row, col)
+            if not item:
+                return
+
+            key_item = self.entries_table.item(row, 1)
+            # Retrieve raw key from UserRole
+            key = key_item.data(Qt.UserRole)
+            if not key:
+                # Fallback if UserRole not set (shouldn't happen with new logic)
+                key = key_item.text().split(" ")[0]
+
+            # Get data using the specific key
+            data = self.current_view_data[key]
+            
+            # Determine type
+            val_type = data.get("type", "STRING")
+            current_val = data.get("value")
+
+            if val_type == "FLOAT":
+                new_val, ok = QInputDialog.getDouble(self, "Edit Value", f"Edit {key}:", float(current_val), -1000000, 1000000, 4)
+                if ok:
+                    data["value"] = new_val
+                    item.setText(str(new_val))
+            elif val_type == "INT": # Assuming INT type exists or logic similar
+                 new_val, ok = QInputDialog.getInt(self, "Edit Value", f"Edit {key}:", int(str(current_val)))
+                 if ok:
+                    data["value"] = new_val
+                    item.setText(str(new_val))
+            elif val_type == "BOOL":
+                # Toggle or dialog? Let's use dialog for consistency or custom logic
+                items = ["True", "False"]
+                current_idx = 0 if str(current_val).lower() == "true" else 1
+                new_val, ok = QInputDialog.getItem(self, "Edit Value", f"Edit {key}:", items, current_idx, False)
+                if ok:
+                    data["value"] = True if new_val == "True" else False
+                    item.setText(str(data["value"]))
+            elif val_type == "STRING":
+                 new_val, ok = QInputDialog.getText(self, "Edit Value", f"Edit {key}:", QLineEdit.Normal, str(current_val))
+                 if ok:
+                    data["value"] = new_val
+                    item.setText(new_val)
+            else:
+                self.open_complex_editor(key, val_type, data)
+                
+        except Exception as e:
+            # print(f"Error editing value: {e}")
+            pass
+
+    def open_complex_editor(self, key, val_type, data):
+        """Open editor for complex types"""
+        dialog = None
+        if val_type == "LIST":
+             dialog = EditArrayDialog(data["value"], self)
+        elif val_type == "VECTOR":
+            dialog = EditVectorDialog(data["value"], self)
+        elif val_type == "TRANSFORM":
+            dialog = EditTransformDialog(data["value"], self)
+        elif val_type == "COLOR":
+            dialog = EditColorDialog(data["value"], self)
+        elif val_type == "DICTIONARY":
+             dialog = EditDictionaryDialog(data["value"], self)
+        
+        if dialog and dialog.exec_() == QDialog.Accepted:
+             new_data = dialog.get_data()
+             data["value"] = new_data
+             # Update UI display for list/complex item
+             self.on_item_changed()
+        elif not dialog:
+            QMessageBox.information(self, "Edit Value", f"Complex editor for {val_type} not implemented yet.")
+
+    def on_item_changed(self):
+        try:
+            if not self.object_list.currentItem():
+                # print("No item selected")
+                return
+                
+            current_text = self.object_list.currentItem().text()
+            group_info = {}
+            entries = []
+            if current_text not in self.dataNavigator:
+                if current_text not in self.current_view_data.keys():
+                    # print("Item not found")
+                    return
+                else:
+                    entries = [current_text]
+            else:
+                group_info = self.dataNavigator[current_text]
+                entries = group_info["entries"]
+            
+            # print(f"Entries: {len(entries)}")
+            
+            self.entries_table.setRowCount(len(entries))
+            
+            for row, key in enumerate(entries):
+                data = self.current_view_data[key]
+                val_type = data["type"]
+                value = data["value"]
+                
+                display_value = str(value)
+                if val_type == "LIST":
+                    display_value = f"List(String)[{len(value)}]"
+                elif val_type == "DICTIONARY":
+                     display_value = f"Dictionary(String, String)[{len(value)}]"
+                elif val_type == "VECTOR":
+                    display_value = f"Vector3({value.x}, {value.y}, {value.z})"
+                elif val_type == "TRANSFORM":
+                    display_value = f"Transform({value.pos.x}, {value.pos.y}, {value.pos.z})"
+                
+                # Set Value (Col 0)
+                self.entries_table.setItem(row, 0, QTableWidgetItem(display_value))
+                
+                # Set Key (Col 1)
+                key_text = f"{key} ({val_type})"
+                key_item = QTableWidgetItem(key_text)
+                key_item.setFlags(key_item.flags() ^ Qt.ItemIsEditable)
+                # Store the raw key in UserRole for easy retrieval
+                key_item.setData(Qt.UserRole, key)
+                self.entries_table.setItem(row, 1, key_item)
+
+        except Exception as e:
+            # print(f"An unexpected error occurred: {e}")
+            pass
+
+    def translate_vin(self, key):
+        # Use centralized DataGroup translation
+        return self.data_group.translate_vin(key)
+
+
+    def on_search_text_changed(self, text):
+        self.filter_input = text
+        self.update_list()

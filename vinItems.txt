@@ -1,0 +1,140 @@
+vin101X - engine block
+vin102X - crankshaft(b)
+vin103X - piston(b)
+vin104X - main bearing(b)
+vin105X - crankshaft pulley
+vin106X - oilpan
+vin107X - timing belt(b)
+vin108X - timing belt cover
+vin109X - auxiliary shaft sprocket
+vin110X - auxiliary shaft(b)
+vin111X - cylinder head
+vin113X - 1bcarb
+vin114X - exhaust manifold
+vin114bX - exhaust manifold(GT)
+vin115X - camshaft(b)
+vin117X - rocker(b)
+vin118X - rocker cover
+vin119X - rear plate
+vin120X - flywheel
+vin121X - clutch disk(b)
+vin122X - pressure plate
+vin123X - clutch cover plate
+vin124X - 4spd trans(b)
+vin125X - fuel pump(b)
+vin126X - water pump(b)
+vin127X - water pump pulley
+vin128X - thermostat housing
+vin129X - thermostat(b)
+vin130X - starter(b)
+vin131X - distributor(b)
+vin132X - oil pump(b)
+vin133X - alternator(b)
+vin134X - headgasket(b)
+vin135X - air filter
+vin136X - automatic gearbox
+vin137X - fan
+vin138X - flexplate
+vin201X - radiator(b)
+vin202X - radiator hose top
+vin203X - radiator hose bottom
+vin204X - fuel tank
+vin205X - wiper motor(b)
+vin206X - power brake(b)
+vin207X - power brake lines
+vin208X - clutch cable(b)
+vin209X - steering rack(b)
+vin210X - steering shaft
+vin211X - steering column
+vin212X - ignition coil(b)
+vin213X - front exhaust pipe long
+vin213bX - front exhaust pipe short
+vin214X - rear exhaust pipe
+vin215X - heater box(b)
+vin216X - heater hose (inlet)
+vin217X - heater hose (outlet)
+vin218X - gearbox carrier
+vin219X - exhaust muffler
+vin220X - brake master cylinder
+vin221X - brake lines
+vin301X - front lower control arm
+vin302X - front upper control arm
+vin305X - front left brake assembly
+vin306X - front right brake assembly
+vin307X - front link left
+vin308X - front link right
+vin309X - rear lower control arm
+vin310X - rear upper control arm
+vin311X - rear axle
+vin312X - front shock absorber(b)
+vin313X - rear shock absorber(b)
+vin315X - driveshaft(b)
+vin319X - spring
+vin401X - front left headlight
+vin402X - front right headlight
+vin403X - rear light right
+vin404X - rear light left
+vin405X - front bumper triangular steel(L)
+vin405bX - front bumper with plastic(LX)
+vin405cX - front bumper(GT)
+vin406X - rear bumper steel(L)
+vin406bX - rear bumper with plastic(LX)
+vin407X - door left
+vin408X - door right
+vin409X - fender right
+vin410X - fender left
+vin411X - hood
+vin412X - trunk with black line
+vin412bX - trunk normal
+vin412cX - trunk(GT)
+vin413X - grille painted black(L)
+vin413bX - grille chrome/black(LX)
+vin413cX - radiator grille with triangular piece(SLX)
+vin413dX - radiator grille large painted(GT)
+vin501X - pedal box manual
+vin502X - gear lever 4spd
+vin502bX - gear lever(GT)
+vin503X - hand brake lever
+vin504X - steering wheel(L/LX)
+vin504bX - steering wheel(SLX/GT)
+vin505X - dashboard
+vin506X - inst. panel(L)
+vin506bX - inst. panel with clock(LX/SLX)
+vin506cX - inst. panel with tacho(SLX/GT)
+vin507X - radio
+vin508X - dash top cover
+vin509X - dash bottom cover
+vin510X - column shroud left
+vin511X - column shroud right
+vin512X - parcel shelf
+vin513X - driver seat
+vin513bX - driver seat bucket
+vin514X - passenger seat
+vin514bX - passenger seat bucket
+vin515X - rear seat bench
+vin516X - rear seat back
+vin517X - fresh air duct
+vin518X - ventilation box
+vin519X - pedal box automatic
+vin520X - shifter automatic
+vin521X - center console
+gearbox5spdX - 5spd trans(b)
+rim13steela0X - rim 13 steel
+rim14golda0X - rim 14 gold
+rim14octoa0X - rim 14 octo
+rim14slota0X - rim 14 slot
+rim14slxa0X - rim 14 slx
+rim14spokea0X - rim 14 spoke
+rim14spokeua0X - rim 14 spoke used
+rim14steela0X - rim 14 steel offset
+rim14steelb0X - rim 14 steel
+rim14turbinea0X - rim 14 turbine
+rim15alloystara0X - rim 15 alloy star
+rim15corrisracinga0X - rim 15 corris racing
+rim15rallya0X - rim 15 rally
+fspoilera0X - fron spoiler a
+fspoilerb0X - fron spoiler b
+rspoilera0x - rear spoiler a
+rspoilerb0x - rear spoiler b
+rspoilerc0x - rear spoiler c
+rspoilerd0x - rear spoiler d

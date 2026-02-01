@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Distribution / Build
+build/
+dist/
+*.spec
+
+# IDE / Editor
+.vscode/
+.idea/
+*.swp
+
+# Application Specific
+.gemini/
+.agent/
+# User Config (optional, usually good to ignore local config if it contains secrets or machine specific paths, but mwe.ini is the app config)
+# mwe.ini 
+
+# Logs
+*.log
+
+# Data Files
+*.txt
+!fileformats.txt
+!vinitems.txt
+
+# Ink files
+*.ink
