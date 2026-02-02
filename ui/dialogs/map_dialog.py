@@ -176,15 +176,20 @@ class MapDialog(QDialog):
 
         return super().eventFilter(source, event)
 
+from utils import resource_path
+
+# ... (imports)
+
     def load_map_image(self):
         # Load map_mwc.png
         try:
-            pixmap = QPixmap("map_mwc.png")
+            image_path = resource_path("map_mwc.png")
+            pixmap = QPixmap(image_path)
             if not pixmap.isNull():
                 self.map_item = self.scene.addPixmap(pixmap)
                 self.scene.setSceneRect(QRectF(pixmap.rect()))
             else:
-                self.scene.addText("Failed to load map_mwc.png")
+                self.scene.addText(f"Failed to load map_mwc.png from {image_path}")
         except Exception as e:
             self.scene.addText(f"Error: {e}")
 
