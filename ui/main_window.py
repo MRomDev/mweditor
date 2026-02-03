@@ -495,11 +495,7 @@ class MainWindow(QMainWindow):
 
     def show_keys_dialog(self):
         """Show keys management dialog"""
-<<<<<<< HEAD
         if "savefile" not in self.loaded_file_types.values():
-=======
-        if "savefile" not in self.loaded_file_types:
->>>>>>> 052f8675235628d67fdd67ab5a2d3d0505229776
              QMessageBox.warning(self, "Error", "savefile.txt not loaded")
              return
              
@@ -561,7 +557,7 @@ class MainWindow(QMainWindow):
 
     def show_compare_dialog(self):
         """Show compare dialog"""
-        dialog = CompareOptionsDialog(self)
+        dialog = CompareOptionsDialog(self.files_data, self)
         dialog.exec_()
 
     def show_map_dialog(self):
@@ -852,7 +848,7 @@ class MainWindow(QMainWindow):
         return self.data_group.translate_vin(key)
 
     def show_time_dialog(self):
-        print(self.loaded_file_types)
+        #print(self.loaded_file_types)
         """Show Time dialog with read-only timetable"""
         if "savefile" not in self.loaded_file_types.values():
             QMessageBox.warning(self, "Error", "savefile.txt not loaded")
