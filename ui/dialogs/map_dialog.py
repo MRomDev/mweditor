@@ -3,10 +3,11 @@ import math
 from PyQt5.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel, 
                              QGraphicsView, QGraphicsScene, QGraphicsPixmapItem, 
                              QGraphicsEllipseItem, QWidget, QTreeWidget, QTreeWidgetItem,
-                             QCheckBox, QPushButton, QSplitter, QMenu, QGraphicsItem)
+                             QCheckBox, QPushButton, QSplitter, QMenu, QGraphicsItem, QToolTip)
 from PyQt5.QtCore import Qt, pyqtSignal, QPointF, QRectF
-from PyQt5.QtGui import QPixmap, QPen, QBrush, QColor, QWheelEvent, QTransform, QPainter
+from PyQt5.QtGui import QPixmap, QPen, QBrush, QColor, QWheelEvent, QTransform, QPainter, QCursor
 from ..data_group import DataGroup
+from ..config_manager import ConfigManager
 from .teleport_dialog import TeleportDialog
 from utils import resource_path
 
@@ -41,8 +42,6 @@ class MapGraphicsView(QGraphicsView):
             self.item_right_clicked.emit(item.data(0), scene_pos)
         else:
             # Clicked on empty space -> Teleport SOMETHING HERE
-            # Emit special signal or handle in View? 
-            # Better: emit signal with None data but valid pos
             self.item_right_clicked.emit(None, scene_pos)
             super().contextMenuEvent(event)
 
@@ -71,7 +70,8 @@ class MapDialog(QDialog):
             "LANDMARKS": []
         }
         self.markers = {} # key -> QGraphicsItem
-        self.data_group = DataGroup() # Load config
+        self.config_manager = ConfigManager()
+        self.data_group = DataGroup() 
 
         self.init_ui()
         self.load_map_image()
@@ -93,12 +93,8 @@ class MapDialog(QDialog):
         # Coordinate Label
         self.coord_label = QLabel("X: 0.0  Y: 0.0  Z: 0.0")
         self.coord_label.setStyleSheet("background-color: rgba(0,0,0,150); color: white; padding: 5px;")
-        # Overlay label logic could be added, for now just put it below map
         map_layout.addWidget(self.coord_label)
         
- 
-        # Better: override mouseMoveEvent in View and emit signal. 
-        # But for simplicity, we'll leave basic functionality now or add simple mouse tracking.
         self.view.setMouseTracking(True)
         self.view.viewport().installEventFilter(self)
 
@@ -143,7 +139,7 @@ class MapDialog(QDialog):
 
             # 2. Hover Logic: Find items near cursor
             # Use configurable hover merge distance (radius in pixels)
-            merge_dist = float(self.data_group.map_settings.get("hover_merge_distance", 5.0))
+            merge_dist = float(self.config_manager.get_setting("hover_merge_distance", 5.0))
             
             # Create a search rectangle
             rect = QRectF(pos.x() - merge_dist, pos.y() - merge_dist, 
@@ -159,20 +155,13 @@ class MapDialog(QDialog):
             # Deduplicate and limit
             names = list(set(names))
             if names:
-                if len(names) > 30: # Soft limit just in case of hundreds
+                if len(names) > 30: 
                     text = "\n".join(names[:30]) + f"\n... (+{len(names)-30} more)"
                 else:
                     text = "\n".join(names)
                 
-                # Show tooltip or custom overlay?
-                # QToolTip.showText(event.globalPos(), text, self.view)
-                # But eventFilter doesn't give globalPos easily from QMouseEvent without mapping.
-                # Actually event.globalPos() exists in recent Qt, or event.globalX().
-                # Let's use QToolTip
-                from PyQt5.QtWidgets import QToolTip
                 QToolTip.showText(source.mapToGlobal(pos), text, source)
             else:
-                 from PyQt5.QtWidgets import QToolTip
                  QToolTip.hideText()
 
         return super().eventFilter(source, event)
@@ -191,90 +180,53 @@ class MapDialog(QDialog):
             self.scene.addText(f"Error: {e}")
 
     def process_data(self):
-        # 1. Landmarks from mwe.ini
-        # Format: "Name" "x, y, z" "1"
-        try:
-            with open("mwe.ini", "r") as f:
-                lines = f.readlines()
-                section = None
-                
-                for line in lines:
-                    line = line.strip()
-                    if not line or line.startswith("//"):
-                        continue
-                    
-                    if line.startswith('#"'):
-                        section = line[2:-1]
-                        continue
-                        
-                if section == "Locations":
-                    # Parse regex or split by quote
-                    # Simple parse: split by quote, filter empty/whitespace
-                        parts = [p for p in line.split('"') if p.strip()]
-                        
-                        if len(parts) >= 2:
-                            name = parts[0]
-                            coords_str = parts[1]
-                            # check visibility flag if exists
-                            visible = "1"
-                            if len(parts) > 2:
-                                visible = parts[2]
-                            
-                            if visible == "1":
-                                try:
-                                    coords = [float(x.strip()) for x in coords_str.split(',')]
-                                    if len(coords) >= 3:
-                                        # Game uses x, y, z. We need x, z
-                                        self.category_items["LANDMARKS"].append({
-                                            "name": name,
-                                            "x": coords[0],
-                                            "z": coords[2],
-                                            "type": "LANDMARK"
-                                        })
-                                except ValueError:
-                                    pass
-        except FileNotFoundError:
-            pass # mwe.ini not found
+        # 1. Landmarks from ConfigManager
+        locations = self.config_manager.get_locations()
+        for loc in locations:
+             if loc.get("visible", "1") == "1":
+                 try:
+                     coords = [float(x.strip()) for x in loc["coords"].split(',')]
+                     if len(coords) >= 3:
+                         # Game uses x, y, z. We need x, z
+                         self.category_items["LANDMARKS"].append({
+                             "name": loc["name"],
+                             "x": coords[0],
+                             "z": coords[2],
+                             "type": "LANDMARK"
+                         })
+                 except ValueError:
+                     pass
 
         # 2. Carparts and Rest
-        # Iterate over all files
         for filename, file_data in self.files_data.items():
             is_carparts = "carpart" in filename.lower()
             category = "CARPARTS" if is_carparts else "REST"
             
             for key, data in file_data.items():
-                # Check if this item IS a Transform
                 if data.get("type") == "TRANSFORM":
                     t = data["value"] # Transform object
-                    # t.pos is Vector3
-                    
-                    # Clean up name: remove 'transform' suffix if present for display
                     display_name = key
                     if display_name.lower().endswith("transform"):
                          display_name = display_name[:-9]
                     
                     # Localize
                     display_name_loc = self.data_group.translate_vin(display_name)
-                    # Optionally show original in tooltip matches
 
                     self.category_items[category].append({
                         "name": display_name_loc,
                         "x": t.pos.x,
                         "z": t.pos.z,
                         "type": "ITEM",
-                        "obj": data # Reference to data object (the transform entry itself)
+                        "obj": data 
                     })
-                # Alternative: handle separate item + itemtransform logic if needed?
-                # Usually map just shows the transform location.
 
     def create_markers(self):
         self.tree.clear()
         
-        # Define styles
-        # Marker sizes from config
-        size_landmarks = int(self.data_group.map_settings.get("marker_size_landmarks", 12))
-        size_carparts = int(self.data_group.map_settings.get("marker_size_carparts", 10))
-        size_rest = int(self.data_group.map_settings.get("marker_size_rest", 8))
+        # Define styles from ConfigManager
+        size_landmarks = int(self.config_manager.get_setting("marker_size_landmarks", 12))
+        size_carparts = int(self.config_manager.get_setting("marker_size_carparts", 10))
+        size_rest = int(self.config_manager.get_setting("marker_size_rest", 8))
 
         styles = {
             "CARPARTS": (Qt.yellow, size_carparts),
@@ -300,7 +252,6 @@ class MapDialog(QDialog):
                 # Create map marker
                 px, py = self.real_to_pixel(item_data["x"], item_data["z"])
                 
-                # Marker shape (Circle)
                 marker = QGraphicsEllipseItem(px - size/2, py - size/2, size, size)
                 marker.setBrush(QBrush(color))
                 marker.setPen(QPen(Qt.black, 1))
@@ -311,9 +262,6 @@ class MapDialog(QDialog):
                 marker.setVisible(False)
                 self.scene.addItem(marker)
                 
-                # Link
-                # We need a way to link tree item to marker. 
-                # We can store marker in tree item data (column 1, usually hidden or just data)
                 node.setData(0, Qt.UserRole, marker)
                 self.markers[id(node)] = marker
 
@@ -325,12 +273,6 @@ class MapDialog(QDialog):
         marker = item.data(0, Qt.UserRole)
         if marker:
             marker.setVisible(visible)
-        
-        # If it's a parent node, the tristate logic handles children check state,
-        # but we need to ensure verify children visibility matches
-        # Actually QTreeWidgetItem handles recursion for checkState, 
-        # but itemChanged emits for each item. 
-        # However, we mostly care about leaf nodes logic above.
     
     def select_all(self):
         root = self.tree.invisibleRootItem()
@@ -343,10 +285,7 @@ class MapDialog(QDialog):
             root.child(i).setCheckState(0, Qt.Unchecked)
 
     def real_to_pixel(self, x, z):
-        # PxX = (RealX - OffsetX) / ScaleX
-        # Correction: RealX = ScaleX * PxX + OffsetX => PxX = (RealX - OffsetX) / ScaleX
         px = (x - self.OFFSET_X) / self.SCALE_X
-        # RealZ = ScaleZ * PxY + OffsetZ => PxY = (RealZ - OffsetZ) / ScaleZ
         py = (z - self.OFFSET_Z) / self.SCALE_Z
         return px, py
 
@@ -360,59 +299,28 @@ class MapDialog(QDialog):
         rx, rz = self.pixel_to_real(pos.x(), pos.y())
         
         if data and data["type"] == "ITEM":
-            # Existing logic: Teleport this specific item to here?
-            # User request: "Select object can be moved to any other... if right click on map... teleport object to this place"
-            # So if I click an ITEM, I probably want to edit it or teleport it. 
-            # But the request emphasizes "Right click map -> Teleport Object Here".
-            
             menu = QMenu(self)
             action_teleport_it = menu.addAction(f"Teleport '{data['name']}' Here")
             
-            # Map global pos needs to be calculated from event/cursor, 
-            # but here 'pos' is scene pos. 
-            # We need screen pos for menu.exec_. 
-            # We can use QCursor.pos()
-            from PyQt5.QtGui import QCursor
             action = menu.exec_(QCursor.pos())
             
             if action == action_teleport_it:
                  t = data["obj"]["value"]
                  t.pos.x = rx
                  t.pos.z = rz
-                 # Update marker? 
-                 # Would require full refresh or smart marker update. 
-                 # For now, let's just update data.
         
         elif data is None:
             # Clicked empty space
             menu = QMenu(self)
             action_teleport_obj = menu.addAction(f"Teleport Object Here ({rx:.1f}, {rz:.1f})")
             
-            from PyQt5.QtGui import QCursor
             action = menu.exec_(QCursor.pos())
             
             if action == action_teleport_obj:
-                # Open Teleport Dialog with target set to Custom logic
                 dialog = TeleportDialog(self.files_data, self)
-                # Pre-fill target to Custom and coordinates
                 dialog.target_combo.setCurrentText("Custom (Manual Input)")
                 dialog.input_x.setText(str(rx))
                 dialog.input_z.setText(str(rz))
-                # Y? We don't know Y. 
-                # Maybe prompt user or default to 0/ground level if known.
-                # Default 0 is specific.
                 
                 if dialog.exec_() == QDialog.Accepted:
-                    # Logic is handled in dialog
                     pass
-                
-                # Update marker visual position? 
-                # Ideally, but requires refreshing or moving the specific marker item.
-                # For now, let's just update the internal data. 
-                # User might need to save/reload or we can move the marker.
-                # Let's move the marker for feedback.
-                # Try to find the marker again? We don't have direct ref here easily unless we search or pass it.
-                # But 'item' in context menu event was the marker graphics item.
-                pass 
-                # To fully implement, we should move the marker visual. 
-                # We can handle this later if requested, for now data update is key.

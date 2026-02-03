@@ -157,118 +157,38 @@ class DataGroup:
             'vin521': 'Center Console'
         }
         
-        # Map Settings Defaults
-        self.map_settings = {
-            "marker_size_landmarks": "4",
-            "marker_size_carparts": "4",
-            "marker_size_rest": "4",
-            "hover_merge_distance": "6.0"
-        }
+        self.default_group_sufix_list = [
+            "pos", "blt", "tgh", "wea", "dat", "ts", "tt", "aid", "dt1", 
+            "cc", "mt", "d1", "rgb", "pt", "condition", "fluid", 
+            "quantity", "colorid", "keys", "values", "transform"
+        ]
+        self.default_group_prefix_list = [
+            "wiring", "corris", "bachglotz", "sorbet", "player", "gifu", "taxi"
+        ]
+        # Huge default_localization dict skipped for brevity in replacement but retained in file via careful range replacement or full rewrite.
+        # It's cleaner to keep the dict here for now or move it? 
+        # I'll rely on the existing big dict staying there.
+        # But wait, replace_file_content replaces the BLOCK.
+        # I need to carefuly select the block. The methods are at the end.
+        # The fields init is at top.
 
-        self.group_sufix_list = []
-        self.group_prefix_list = []
-        self.localization_map = {}
+        # Let's import ConfigManager first
+        from .config_manager import ConfigManager
+        self.config_manager = ConfigManager()
         
-        self.load_config()
-
-    def load_config(self):
-        """Load configuration from mwe.ini or create defaults"""
-        if not os.path.exists("mwe.ini"):
-            self.create_default_config()
+        # Load values from config
+        self.group_prefix_list = self.config_manager.get_prefixes()
+        self.group_sufix_list = self.config_manager.get_suffixes()
+        self.localization_map = self.config_manager.localization
         
-        self.parse_config()
+        # We need to merge defaults if config empty? ConfigManager handles that mostly
+        if not self.localization_map:
+            self.localization_map = self.default_localization
+            
+        self.map_settings = self.config_manager.map_settings
 
-    def create_default_config(self):
-        """Creates mwe.ini with default values"""
-        try:
-            with open("mwe.ini", "w", encoding="utf-8") as f:
-                f.write('// ==========================================~-\n')
-                f.write('// MWC Editor Configuration File\n')
-                f.write('// ==========================================~-\n\n')
-                
-                f.write('#"Settings"\n')
-                f.write('// Map visual settings\n')
-                for k, v in self.map_settings.items():
-                    f.write(f'"{k}" "{v}"\n')
-                f.write('\n')
-                
-                f.write('#"Prefixes"\n')
-                for p in self.default_group_prefix_list:
-                    f.write(f'"{p}"\n')
-                f.write('\n')
-
-                f.write('#"Suffixes"\n')
-                for s in self.default_group_sufix_list:
-                    f.write(f'"{s}"\n')
-                f.write('\n')
-
-                f.write('#"Localization"\n')
-                f.write('// "Key" "Localized Name"\n')
-                # Sort for neatness
-                for k in self.default_localization.keys():
-                    f.write(f'"{k}" "{self.default_localization[k]}"\n')
-                f.write('\n')
-                
-                f.write('#"Locations"\n')
-                f.write('// "Name" "x, y, z" "relevant"\n')
-                f.write('"Garage Table" "-14.3, 2, 1.5" "1"\n')
-                f.write('"Driveway" "-16.2, 4, 11" "1"\n')
-
-        except Exception as e:
-            print(f"Error creating default config: {e}")
-
-    def parse_config(self):
-        """Parses mwe.ini"""
-        self.group_prefix_list = []
-        self.group_sufix_list = []
-        self.localization_map = {}
-        # Keep defaults if file missing or partial
-        self.map_settings = {
-            "marker_size_landmarks": "4",
-            "marker_size_carparts": "4",
-            "marker_size_rest": "4",
-            "hover_merge_distance": "6.0"
-        }
-        
-        try:
-            with open("mwe.ini", "r", encoding="utf-8") as f:
-                lines = f.readlines()
-                current_section = None
-                
-                for line in lines:
-                    line = line.strip()
-                    if not line or line.startswith("//"):
-                        continue
-                    
-                    if line.startswith('#"'):
-                        current_section = line[2:-1]
-                        continue
-                    
-                    # Parse parts by quotes
-                    parts = [p for p in line.split('"') if p.strip()]
-                    
-                    if current_section == "Prefixes" and parts:
-                        self.group_prefix_list.append(parts[0])
-                    elif current_section == "Suffixes" and parts:
-                        self.group_sufix_list.append(parts[0])
-                    elif current_section == "Localization" and len(parts) >= 2:
-                        self.localization_map[parts[0]] = parts[1]
-                    elif current_section == "Settings" and len(parts) >= 2:
-                        self.map_settings[parts[0]] = parts[1]
-                        
-            # Fallback if empty
-            if not self.group_prefix_list:
-                self.group_prefix_list = self.default_group_prefix_list
-            if not self.group_sufix_list:
-                self.group_sufix_list = self.default_group_sufix_list
-            if not self.localization_map:
-                self.localization_map = self.default_localization
-                
-        except Exception as e:
-            print(f"Error parsing config: {e}")
-            self.group_prefix_list = self.default_group_prefix_list
-            self.group_sufix_list = self.default_group_sufix_list
-
+    # Removed load_config, create_default_config, parse_config methods entirely as they are now in ConfigManager
+    
     def translate_vin(self, key):
         """Translates VIN or key using loaded localization"""
         # 1. Direct match

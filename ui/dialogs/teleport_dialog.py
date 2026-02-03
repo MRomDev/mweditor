@@ -1,4 +1,5 @@
 from PyQt5.QtWidgets import QDialog, QVBoxLayout, QLabel, QComboBox, QHBoxLayout, QLineEdit, QCheckBox, QPushButton, QMessageBox
+from ..config_manager import ConfigManager
 
 class TeleportDialog(QDialog):
     """Dialog for teleporting objects"""
@@ -8,6 +9,7 @@ class TeleportDialog(QDialog):
         self.setWindowTitle("Teleport Object")
         self.setFixedSize(350, 280)
         self.files_data = files_data
+        self.config_manager = ConfigManager()
         
         # Load custom locations from mwe.ini
         self.locations = {}
@@ -20,23 +22,9 @@ class TeleportDialog(QDialog):
         self.init_ui()
 
     def load_locations(self):
-        try:
-            with open("mwe.ini", "r", encoding="utf-8") as f:
-                lines = f.readlines()
-                section = None
-                for line in lines:
-                    line = line.strip()
-                    if not line or line.startswith("//"): continue
-                    if line.startswith('#"'):
-                        section = line[2:-1]
-                        continue
-                    
-                    if section == "Locations":
-                        parts = [p for p in line.split('"') if p.strip()]
-                        if len(parts) >= 2:
-                            self.locations[parts[0]] = parts[1] # "x, y, z"
-        except FileNotFoundError:
-            pass
+        items = self.config_manager.get_locations()
+        for item in items:
+            self.locations[item["name"]] = item["coords"]
 
     def populate_transform_items(self):
         # Scan all files for TRANSFORM items

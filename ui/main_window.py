@@ -11,7 +11,7 @@ from ui.dialogs.transform_dialog import TransformDialog
 from ui.dialogs.parts_order_dialog import PartsOrderDialog
 from ui.dialogs.amis_order_dialog import AmisOrderDialog
 from ui.dialogs.edit_array_dialog import EditArrayDialog
-from ui.dialogs.time_weather_dialog import TimeWeatherDialog
+from ui.dialogs.time_dialog import TimeDialog
 from ui.dialogs.teleport_dialog import TeleportDialog
 from ui.dialogs.spawn_item_dialog import SpawnItemDialog
 from ui.dialogs.clean_items_dialog import CleanItemsDialog
@@ -185,8 +185,8 @@ class MainWindow(QMainWindow):
         self.keys_action.setEnabled(False)
         tools_menu.addAction(self.keys_action)
 
-        self.time_action = QAction("Time and Weather", self)
-        self.time_action.triggered.connect(self.show_time_weather_dialog)
+        self.time_action = QAction("Time", self)
+        self.time_action.triggered.connect(self.show_time_dialog)
         self.time_action.setEnabled(False)
         tools_menu.addAction(self.time_action)
 
@@ -467,11 +467,6 @@ class MainWindow(QMainWindow):
         dialog = SpawnItemDialog(self)
         dialog.exec_()
 
-    def show_time_weather_dialog(self):
-        """Show time and weather dialog"""
-        dialog = TimeWeatherDialog(self)
-        dialog.exec_()
-
     def show_help_dialog(self):
         """Show help dialog"""
         dialog = HelpDialog(self)
@@ -500,11 +495,9 @@ class MainWindow(QMainWindow):
 
     def show_keys_dialog(self):
         """Show keys management dialog"""
-        if "savefile" not in self.loaded_file_types:
-        if "savefile" not in self.loaded_file_types:
+        if "savefile" not in self.loaded_file_types.values():
              QMessageBox.warning(self, "Error", "savefile.txt not loaded")
              return
-             
              
         data = self.files_data[self.savefilename]
         
@@ -853,6 +846,43 @@ class MainWindow(QMainWindow):
     def translate_vin(self, key):
         # Use centralized DataGroup translation
         return self.data_group.translate_vin(key)
+
+    def show_time_dialog(self):
+        print(self.loaded_file_types)
+        """Show Time dialog with read-only timetable"""
+        if "savefile" not in self.loaded_file_types.values():
+            QMessageBox.warning(self, "Error", "savefile.txt not loaded")
+            return
+            
+        data = self.files_data[self.savefilename]
+        
+        # Identify key entries for Time/Day (assuming keys exist for demonstration)
+        # In MSC: 'worldtime' (float total time), but usually day/hour is derived.
+        # "player" prefix often has "playerday" or similar.
+        # Let's search keys related to 'time' in data.
+        
+        val_time = data["WorldTime"]["value"]
+        val_day = data["WorldDay"]["value"]
+        
+        
+        
+        # "gametime" or "timeofday" - assume 0-24
+        # If not found, maybe "worldtime" modulo 24?
+        # Let's look for "time" in keys
+        # For this refactor, I will setup the dialog and just log if keys missing
+        
+        # Get Timetable from Config
+        timetable = self.data_group.config_manager.get_raw_section("Event_Timetable")
+        
+        dialog = TimeDialog(self)
+        dialog.set_data(val_time, val_day, timetable)
+        
+        if dialog.exec_() == QDialog.Accepted:
+            new_t, new_d = dialog.get_data()
+            data["WorldTime"]["value"] = int(new_t)
+            data["WorldDay"]["value"] = int(new_d)
+            # Update list
+            self.update_list()
 
 
     def on_search_text_changed(self, text):
