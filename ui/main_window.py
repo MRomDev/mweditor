@@ -501,7 +501,6 @@ class MainWindow(QMainWindow):
     def show_keys_dialog(self):
         """Show keys management dialog"""
         if "savefile" not in self.loaded_file_types:
-        if "savefile" not in self.loaded_file_types:
              QMessageBox.warning(self, "Error", "savefile.txt not loaded")
              return
              
