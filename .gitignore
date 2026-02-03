@@ -10,6 +10,7 @@ dist_pyinstaller/
 build_310/
 build_onefile/
 build_onefile_noconsole/
+links/
 *.build/
 *.dist/
 *.spec
@@ -35,3 +36,4 @@ build_onefile_noconsole/
 
 # Ink files
 *.ink
+*.lnk

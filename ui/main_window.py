@@ -49,9 +49,13 @@ class MainWindow(QMainWindow):
         self.current_view_data = {} # Merged data for current view
         self.saveFileName = "" # Deprecated or used for single file? Let's keep for now or track per file
         self.filter_input = ""
+        self.savefilename = ""
+        self.carpartsfilename = ""
+        self.itemsfilename = ""
 
 
     def init_ui(self):
+        """Initialize the User Interface"""
         self.setWindowTitle("MWEditor")
         # Convert DLU to pixels (multiplier ~1.75)
         self.setGeometry(100, 100, 1006, 439)
@@ -166,33 +170,38 @@ class MainWindow(QMainWindow):
         # Tools Menu
         tools_menu = menubar.addMenu("Tools")
 
-        teleport_action = QAction("Teleport Object", self)
-        teleport_action.triggered.connect(self.show_teleport_dialog)
-        tools_menu.addAction(teleport_action)
+        self.teleport_action = QAction("Teleport Object", self)
+        self.teleport_action.triggered.connect(self.show_teleport_dialog)
+        self.teleport_action.setEnabled(False)
+        tools_menu.addAction(self.teleport_action)
 
         self.report_action = QAction("Rivett Report", self)
         self.report_action.triggered.connect(self.show_report_dialog)
         self.report_action.setEnabled(False)
         tools_menu.addAction(self.report_action)
 
-        keys_action = QAction("Manage Keys", self)
-        keys_action.triggered.connect(self.show_keys_dialog)
-        tools_menu.addAction(keys_action)
+        self.keys_action = QAction("Manage Keys", self)
+        self.keys_action.triggered.connect(self.show_keys_dialog)
+        self.keys_action.setEnabled(False)
+        tools_menu.addAction(self.keys_action)
 
-        time_action = QAction("Time and Weather", self)
-        time_action.triggered.connect(self.show_time_weather_dialog)
-        tools_menu.addAction(time_action)
+        self.time_action = QAction("Time and Weather", self)
+        self.time_action.triggered.connect(self.show_time_weather_dialog)
+        self.time_action.setEnabled(False)
+        tools_menu.addAction(self.time_action)
 
         # Items Submenu
-        items_menu = tools_menu.addMenu("Items")
+        self.items_menu = tools_menu.addMenu("Items")
         self.spawn_action = QAction("Spawn items", self)
         self.spawn_action.triggered.connect(self.show_spawn_dialog)
-        self.spawn_action.setEnabled(False)
-        items_menu.addAction(self.spawn_action)
+        #self.spawn_action.setEnabled(False)
+        self.items_menu.addAction(self.spawn_action)
 
         cleanup_action = QAction("Clean up items", self)
         cleanup_action.triggered.connect(self.show_cleanup_dialog)
-        items_menu.addAction(cleanup_action)
+        self.items_menu.addAction(cleanup_action)
+
+        self.items_menu.setEnabled(False)
 
         self.parts_order_action = QAction("Parts Order", self)
         self.parts_order_action.triggered.connect(self.show_parts_order_dialog)
@@ -206,17 +215,19 @@ class MainWindow(QMainWindow):
 
         tools_menu.addSeparator()
 
-        compare_action = QAction("Compare to Save", self)
-        compare_action.triggered.connect(self.show_compare_dialog)
-        tools_menu.addAction(compare_action)
+        self.compare_action = QAction("Compare to Save", self)
+        self.compare_action.triggered.connect(self.show_compare_dialog)
+        self.compare_action.setEnabled(False)
+        tools_menu.addAction(self.compare_action)
 
-        issue_action = QAction("Issue Report", self)
-        issue_action.setEnabled(False) # Not implemented
-        tools_menu.addAction(issue_action)
+        self.issue_action = QAction("Issue Report", self)
+        self.issue_action.setEnabled(False) # Not implemented
+        tools_menu.addAction(self.issue_action)
 
-        map_action = QAction("Map", self)
-        map_action.triggered.connect(self.show_map_dialog)
-        tools_menu.addAction(map_action)
+        self.map_action = QAction("Map", self)
+        self.map_action.triggered.connect(self.show_map_dialog)
+        self.map_action.setEnabled(False)
+        tools_menu.addAction(self.map_action)
 
         # Options Menu
         options_menu = menubar.addMenu("Options")
@@ -274,8 +285,13 @@ class MainWindow(QMainWindow):
         )
 
         if filename:
+            self.close_all_files()
             self.load_file(filename)
             self.save_action.setEnabled(True)
+            self.compare_action.setEnabled(True)
+            self.issue_action.setEnabled(True)
+            self.teleport_action.setEnabled(True)
+            self.map_action.setEnabled(True)
             self.statusBar().showMessage(f"Opened: {filename}")
             self.update_list()
 
@@ -284,6 +300,7 @@ class MainWindow(QMainWindow):
         directory = QFileDialog.getExistingDirectory(self, "Select Save Directory")
         if directory:
             # Files to look for
+            self.close_all_files()
             target_files = ["savefile.txt", "items2.txt", "carpart.txt", "carparts.txt", "trophies.txt"]
             loaded_count = 0
             for fname in target_files:
@@ -294,6 +311,10 @@ class MainWindow(QMainWindow):
             
             if loaded_count > 0:
                 self.save_action.setEnabled(True)
+                self.teleport_action.setEnabled(True)
+                self.compare_action.setEnabled(True)
+                self.issue_action.setEnabled(True)
+                self.map_action.setEnabled(True)
                 self.statusBar().showMessage(f"Loaded {loaded_count} files from {directory}")
                 self.update_list()
             else:
@@ -309,7 +330,7 @@ class MainWindow(QMainWindow):
             self.file_paths[basename] = filename
             
             # Identify ID
-            ftype = self.identify_file_type(data)
+            ftype = self.identify_file_type(data, basename)
             self.loaded_file_types[basename] = ftype
             # print(f"Loaded {basename} as {ftype}")
             
@@ -341,15 +362,18 @@ class MainWindow(QMainWindow):
         except Exception as e:
             QMessageBox.critical(self, "Error Saving", str(e))
 
-    def identify_file_type(self, data):
+    def identify_file_type(self, data, filename):
         """Identifies file type based on keys"""
         for key in data.keys():
             lower_key = key.lower()
-            if lower_key.startswith("vin"):
+            if lower_key.startswith("vin") or lower_key.startswith("corris"):
+                self.carpartsfilename = filename
                 return "carparts"
             if lower_key.startswith("player"):
+                self.savefilename = filename
                 return "savefile"
             if lower_key.startswith("box"):
+                self.itemsfilename = filename
                 return "items2"
         return "unknown"
 
@@ -364,7 +388,9 @@ class MainWindow(QMainWindow):
         self.report_action.setEnabled(has_carparts)
         self.parts_order_action.setEnabled(has_savefile)
         self.amis_order_action.setEnabled(has_savefile)
-        self.spawn_action.setEnabled(has_savefile) # items2 also relevant? Usually spawn needs savefile data for IDs?
+        self.time_action.setEnabled(has_savefile)
+        self.items_menu.setEnabled(has_items2)
+        self.keys_action.setEnabled(has_savefile)
 
     def close_all_files(self):
         """Closes all loaded files"""
@@ -372,7 +398,10 @@ class MainWindow(QMainWindow):
         self.files_visibility = {}
         self.file_paths = {}
         self.loaded_file_types = {}
-        
+        self.carpartsfilename = ""
+        self.savefilename = ""
+        self.itemsfilename = ""
+
         self.object_list.clear()
         self.entries_table.setRowCount(0)
         self.dataNavigator = {}
@@ -455,9 +484,9 @@ class MainWindow(QMainWindow):
 
     def show_report_dialog(self):
         """Show Rivett report"""
-        data = self.files_data.get("carparts.txt")
+        data = self.files_data.get(self.carpartsfilename)
         if not data:
-            data = self.files_data.get("carpart.txt")
+            data = self.files_data.get(self.carpartfilename)
         
         if not data:
              QMessageBox.warning(self, "Error", "carparts.txt (or carpart.txt) not loaded")
@@ -471,8 +500,62 @@ class MainWindow(QMainWindow):
 
     def show_keys_dialog(self):
         """Show keys management dialog"""
+        if "savefile" not in self.loaded_file_types:
+        if "savefile" not in self.loaded_file_types:
+             QMessageBox.warning(self, "Error", "savefile.txt not loaded")
+             return
+             
+             
+        data = self.files_data[self.savefilename]
+        
+        # Prepare keys data
+        # Mapping: Dialog Name -> Savefile Key
+        key_map = {
+            "bachglotz": "bachglotzKey",
+            "gifu": "gifuKey",
+            "home": "homeKey",
+            "rivett": "rivettKey"
+        }
+        
+        current_states = {}
+        for ui_name, save_key in key_map.items():
+            if save_key == "bachglotzKey":
+                current_states[ui_name] = bool(data["KeyFerndale"]["value"])
+            elif save_key == "gifuKey":
+                current_states[ui_name] = bool(data["GifuAvailable"]["value"])
+            elif save_key == "homeKey":
+                current_states[ui_name] = bool(data["KeyHome"]["value"])
+            elif save_key == "rivettKey":
+                current_states[ui_name] = data["08609553"]["value"] == 3
+                
         dialog = KeysDialog(self)
-        dialog.exec_()
+        dialog.set_data(current_states)
+        
+        if dialog.exec_() == QDialog.Accepted:
+            new_states = dialog.get_data()
+            # Logic to update savefile data
+            # User will implement logic here
+            for ui_name, is_active in new_states.items():
+                save_key = key_map.get(ui_name)
+                if save_key:
+                    # Example update logic (uncomment to enable)
+                    # if save_key in data:
+                    #     data[save_key]["value"] = is_active
+                    # else:
+                    #     # Create new entry if needed
+                    #     pass
+                    if save_key == "bachglotzKey":
+                        data["KeyFerndale"]["value"] = int(is_active)
+                    elif save_key == "gifuKey":
+                        data["GifuAvailable"]["value"] = is_active
+                    elif save_key == "homeKey":
+                        data["KeyHome"]["value"] = int(is_active)
+                    elif save_key == "rivettKey":
+                        data["08609553"]["value"] = 3 if is_active else 1
+            
+            # Update internal data storage and refresh list (files_data update is redundant if dict matches, but ensures consistency)
+            self.files_data[self.savefilename] = data
+            self.update_list()
 
     def show_cleanup_dialog(self):
         """Show cleanup items dialog"""
@@ -491,7 +574,7 @@ class MainWindow(QMainWindow):
 
     def show_parts_order_dialog(self):
         """Show parts order dialog"""
-        target_data = self.files_data.get("savefile.txt")
+        target_data = self.files_data.get(self.savefilename)
         if not target_data:
             QMessageBox.warning(self, "Error", "savefile.txt not loaded")
             return
@@ -564,7 +647,7 @@ class MainWindow(QMainWindow):
                 pass
     def show_amis_order_dialog(self):
         """Show Amis order dialog"""
-        target_data = self.files_data.get("savefile.txt")
+        target_data = self.files_data.get(self.savefilename)
         if not target_data:
             QMessageBox.warning(self, "Error", "savefile.txt not loaded")
             return

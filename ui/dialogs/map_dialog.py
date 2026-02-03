@@ -8,6 +8,7 @@ from PyQt5.QtCore import Qt, pyqtSignal, QPointF, QRectF
 from PyQt5.QtGui import QPixmap, QPen, QBrush, QColor, QWheelEvent, QTransform, QPainter
 from ..data_group import DataGroup
 from .teleport_dialog import TeleportDialog
+from utils import resource_path
 
 class MapGraphicsView(QGraphicsView):
     item_right_clicked = pyqtSignal(object, QPointF) # data, proper_pos
@@ -175,10 +176,6 @@ class MapDialog(QDialog):
                  QToolTip.hideText()
 
         return super().eventFilter(source, event)
-
-from utils import resource_path
-
-# ... (imports)
 
     def load_map_image(self):
         # Load map_mwc.png
