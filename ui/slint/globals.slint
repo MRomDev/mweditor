@@ -1,0 +1,10 @@
+export global Theme {
+    in-out property <bool> is-dark: false;
+    out property <brush> background-color: is-dark ? #2d2d2d : #ffffff;
+    out property <brush> text-color: is-dark ? #ffffff : #000000;
+    out property <brush> hover-color: is-dark ? #3e3e3e : #f0f0f0;
+    out property <brush> border-color: is-dark ? #4d4d4d : #cccccc;
+    out property <brush> menu-background: is-dark ? #333333 : #ffffff;
+    out property <brush> menu-border: is-dark ? #555555 : #bbbbbb;
+    out property <brush> shadow-color: is-dark ? #00000080 : #00000040;
+}

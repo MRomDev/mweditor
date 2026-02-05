@@ -1,0 +1,275 @@
+import {
+    Button,
+    VerticalBox,
+    GroupBox,
+    TabWidget,
+    ListView,
+    LineEdit,
+    StandardTableView,
+} from "std-widgets.slint";
+
+export struct OptionsMenu {
+    backups: bool,
+    eulerangles: bool,
+    issue_check:bool}
+
+export component MainWindow inherits Window {
+    callback item_changed(string);
+    callback text_changed(string);
+    callback open_file();
+    callback open_save_folder();
+    in-out property <OptionsMenu> options: { backups: true, eulerangles: true, issue_check: true };
+    in property <[string]> list_data: [];
+    in property <[[StandardListViewItem]]> table_data: [];
+    property <string> selected_item: "";
+    width: 1006px;
+    height: 439px;
+    default-font-size: 12px;
+    default-font-family: "Segoe UI Symbol";
+    title: "MWEditor";
+    MenuBar {
+        Menu {
+            title: "File";
+            MenuItem {
+                title: "Open File";
+                activated => {
+                    debug("Open file");
+                    root.open_file();
+                }
+            }
+
+            MenuItem {
+                title: "Open Save Folder";
+                activated => {
+                    debug("Open save folder");
+                    root.open_save_folder();
+                }
+            }
+
+            MenuItem {
+                title: "Save All";
+                enabled: false;
+            }
+
+            Menu {
+                title: "Save Specific...";
+                enabled: false;
+            }
+
+            MenuItem {
+                title: "Close";
+                enabled: false;
+            }
+
+            MenuSeparator { }
+
+            MenuItem {
+                title: "Open in explorer";
+            }
+
+            MenuItem {
+                title: "Launch game";
+            }
+
+            MenuItem {
+                title: "Launch game(steam)";
+            }
+
+            MenuSeparator { }
+
+            MenuItem {
+                title: "Exit";
+            }
+        }
+
+        Menu {
+            title: "Tools";
+            MenuItem {
+                title: "Teleport Object";
+                enabled: false;
+            }
+
+            MenuItem {
+                title: "Rivett Report";
+                enabled: false;
+            }
+
+            MenuItem {
+                title: "Manage Keys";
+                enabled: false;
+            }
+
+            MenuItem {
+                title: "Time";
+                enabled: false;
+            }
+
+            Menu {
+                title: "Items";
+                enabled: false;
+                MenuItem {
+                    title: "Spawn Item";
+                }
+
+                MenuItem {
+                    title: "Clean Items";
+                }
+            }
+
+            Menu {
+                title: "Orders";
+                MenuItem {
+                    title: "Parts Order";
+                }
+
+                MenuItem {
+                    title: "AMIS Order";
+                }
+            }
+
+            MenuSeparator { }
+
+            MenuItem {
+                title: "Compare to Save";
+                enabled: false;
+            }
+
+            MenuItem {
+                title: "Issue Report";
+                enabled: false;
+            }
+
+            MenuItem {
+                title: "Map";
+                enabled: false;
+            }
+        }
+
+        Menu {
+            title: "Options";
+            MenuItem {
+                title: "Make Backup";
+                checked: options.backups;
+                activated => {
+                    options.backups = !options.backups;
+                }
+            }
+
+            MenuItem {
+                title: "Use Euler Angles";
+                checked: options.eulerangles;
+                activated => {
+                    options.eulerangles = !options.eulerangles;
+                }
+            }
+
+            MenuItem {
+                title: "Check Issues When Saving";
+                checked: options.issue_check;
+                activated => {
+                    options.issue_check = !options.issue_check;
+                }
+            }
+        }
+    }
+
+    Rectangle {
+        x: 0px;
+        y: 0px;
+        width: 1280px;
+        height: 558px;
+        background: #cccccc1a;
+    }
+
+    Rectangle {
+        x: 10px;
+        y: 10px;
+        width: 330px;
+        height: 347px;
+        border-width: 1px;
+        border-color: #55525290;
+        ListView {
+            for data in list_data: TouchArea {
+                height: 20px;
+                Rectangle {
+                    background: data == selected_item ? #e0e0e01d : parent.has-hover ? #e0e0e00e : #00000000;
+                    border-radius: 5px;
+                    border-width: 1px;
+                    border-color: data == selected_item ? #0f0f0f28 : #00000000;
+                    Text {
+                        text: data;
+                        x: 10px;
+                        vertical-alignment: center;
+                    }
+                }
+
+                clicked => {
+                    selected_item = data;
+                    item_changed(data);
+                }
+            }
+        }
+    }
+
+    Rectangle {
+        x: 10px;
+        y: 357px;
+        width: 330px;
+        height: 40px;
+        border-width: 1px;
+        border-color: #55525290;
+        Text {
+            x: 10px;
+            text: "Search:";
+        }
+
+        LineEdit {
+            width: 215px;
+            height: 20px;
+            edited(text) => {
+                root.text_changed(text);
+            }
+        }
+
+        Button {
+            x: 280px;
+            width: 50px;
+            height: 20px;
+            text: "Filter";
+        }
+    }
+
+    Text {
+        x: 350px;
+        y: 10px;
+        text: "Entries:";
+    }
+
+    Rectangle {
+        x: 350px;
+        y: 30px;
+        width: 640px;
+        height: 367px;
+        border-width: 1px;
+        border-color: #55525290;
+        property <[TableColumn]> columns: [
+            { title: "Value", width: 400px },
+            { title: "Key", width: 220px },
+        ];
+        StandardTableView {
+            x: 0px;
+            y: 0px;
+            width: 640px;
+            height: 367px;
+            columns: columns;
+            rows: table_data;
+            current-row-changed(index) => {
+                if (index >= 0) {
+                    debug("Row selected: " + index);
+                    debug("Value: " + table_data[index][0].text);
+                    debug("Key: " + table_data[index][1].text);
+                }
+            }
+        }
+    }
+}

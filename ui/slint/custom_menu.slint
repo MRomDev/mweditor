@@ -1,0 +1,162 @@
+import { Button, StandardTableView, VerticalBox } from "std-widgets.slint";
+import { Theme } from "globals.slint";
+
+export component CustomMenuItem inherits Rectangle {
+    in property <string> title;
+    in property <bool> enabled: true;
+    in property <length> item-height: 30px;
+    in property <length> item-width: 200px;
+    in property <brush> text-color: enabled ? Theme.text-color : gray;
+    in property <brush> hover-color: Theme.hover-color;
+    in property <brush> background-color: Theme.menu-background;
+    callback clicked <=> touch.clicked;
+    width: item-width;
+    height: item-height;
+    background: touch.has-hover && enabled ? hover-color : background-color;
+    touch := TouchArea {
+        width: 100%;
+        height: 100%;
+        enabled: root.enabled;
+    }
+
+    Text {
+        text: root.title;
+        color: root.text-color;
+        vertical-alignment: center;
+        x: 10px;
+        width: parent.width - 20px;
+    }
+}
+
+export component CustomSubMenu inherits Rectangle {
+    in property <string> title;
+    in property <bool> enabled: true;
+    in property <length> item-height: 30px;
+    in property <length> item-width: 200px;
+    in property <brush> text-color: enabled ? Theme.text-color : gray;
+    in property <brush> hover-color: Theme.hover-color;
+    in property <brush> background-color: Theme.menu-background;
+    width: item-width;
+    height: item-height;
+    background: touch.has-hover && enabled ? hover-color : background-color;
+    touch := TouchArea {
+        width: 100%;
+        height: 100%;
+        enabled: root.enabled;
+        // Simple behavior: clicking toggles (or shows) the submenu.
+        // For a more advanced menu, hover might be preferred, but this is stable.
+        clicked => {
+            if (root.enabled) {
+                popup.show();
+            }
+        }
+    }
+
+    Text {
+        text: root.title;
+        color: root.text-color;
+        vertical-alignment: center;
+        x: 10px;
+        width: parent.width - 30px; // Leave room for arrow
+    }
+
+    Text {
+        text: ">";
+        color: root.text-color;
+        vertical-alignment: center;
+        horizontal-alignment: right;
+        x: parent.width - 15px;
+        width: 10px;
+    }
+
+    popup := PopupWindow {
+        x: root.width;
+        y: 0px; // Open to the right
+        Rectangle {
+            background: Theme.menu-background;
+            border-color: Theme.menu-border;
+            border-width: 1px;
+            drop-shadow-blur: 5px;
+            drop-shadow-color: Theme.shadow-color;
+            VerticalLayout {
+                padding: 4px;
+                spacing: 2px;
+                @children
+            }
+        }
+    }
+}
+
+export component CustomMenuSeparator inherits Rectangle {
+    height: 1px;
+    background: Theme.border-color;
+    width: 100%;
+}
+
+export component CustomMenu inherits Rectangle {
+    in property <string> title;
+    in property <bool> enabled: true;
+    in property <length> menu-width: 80px;
+    in property <length> menu-height: 30px;
+    in property <brush> text-color: enabled ? Theme.text-color : gray;
+    in property <brush> hover-color: Theme.hover-color;
+    in property <brush> background-color: transparent;
+    width: menu-width;
+    height: menu-height;
+    background: touch.has-hover && enabled ? hover-color : background-color;
+    touch := TouchArea {
+        clicked => {
+            if (root.enabled) {
+                popup.show();
+            }
+        }
+    }
+
+    Text {
+        text: root.title;
+        color: root.text-color;
+        width: 100%;
+        height: 100%;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    popup := PopupWindow {
+        x: 0px;
+        y: root.height;
+        Rectangle {
+            background: Theme.menu-background;
+            border-color: Theme.menu-border;
+            border-width: 1px;
+            drop-shadow-blur: 5px;
+            drop-shadow-color: Theme.shadow-color;
+            VerticalLayout {
+                padding: 4px;
+                spacing: 2px;
+                @children
+            }
+        }
+    }
+}
+
+export component CustomMenuBar inherits Rectangle {
+    in property <length> bar-height: 30px;
+    in property <brush> background-color: Theme.background-color;
+    border-color: Theme.border-color;
+    width: 100%;
+    height: bar-height;
+    background: background-color;
+    Rectangle {
+        width: 100%;
+        height: 1px;
+        background: root.border-color;
+        y: parent.height - 1px;
+    }
+
+    HorizontalLayout {
+        alignment: start;
+        padding-left: 5px;
+        padding-right: 5px;
+        @children
+    }
+}
