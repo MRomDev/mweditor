@@ -202,7 +202,7 @@ class MainWindow(QMainWindow):
         parts_menu.addAction(self.amis_order_action)
 
         # Submenu: World & Map
-        world_menu = tools_menu.addMenu("World & Map")
+        world_menu = tools_menu.addMenu("World")
 
         self.map_action = QAction("Map", self)
         self.map_action.triggered.connect(self.show_map_dialog)

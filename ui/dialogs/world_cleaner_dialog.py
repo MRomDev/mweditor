@@ -959,7 +959,10 @@ class WorldCleanerDialog(QDialog):
             cat_item.setFlags(cat_item.flags() ^ Qt.ItemIsEditable)
             self.results_table.setItem(i, 1, cat_item)
 
-            name_item = QTableWidgetItem(item["key"])
+            from ui.localization import translate_vin
+            translated_name = translate_vin(item["key"])
+            name_item = QTableWidgetItem(translated_name)
+            name_item.setToolTip(item["key"])
             name_item.setFlags(name_item.flags() ^ Qt.ItemIsEditable)
             self.results_table.setItem(i, 2, name_item)
 
