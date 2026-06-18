@@ -39,7 +39,7 @@ class EditArrayDialog(QDialog):
 
         # Instructions
         lbl_info = QLabel("Double-click to edit. Use buttons to add/remove.")
-        lbl_info.setStyleSheet("color: #555; margin-top: 5px;")
+        lbl_info.setStyleSheet("color: gray; margin-top: 5px;")
         layout.addWidget(lbl_info)
 
         # Dialog Buttons

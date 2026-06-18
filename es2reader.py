@@ -1,4 +1,7 @@
 import struct
+import os
+import time
+import gc
 from enum import Enum
 from dataclasses import dataclass
 
@@ -189,6 +192,8 @@ class ES2Reader:
         return elementName, value, type_name
 
     def _bytearr_from_string(self, strVal):
+        if not isinstance(strVal, str):
+            strVal = str(strVal)
         strDataArrayT = strVal.encode("utf-8")
         strDataArray = [len(strDataArrayT)]
         strDataArray.extend(strDataArrayT)
@@ -325,9 +330,32 @@ class ES2Reader:
             if dtype == "UNKNOWN":
                 saveByteArray.extend(val)
                 # print(f"{key}: {dtype} saved!")
-        with open(filepath, "wb") as f:
-            f.write(bytearray(saveByteArray))
-        return 1
+        max_attempts = 5
+        delay = 0.05
+        for attempt in range(max_attempts):
+            try:
+                f = open(filepath, "wb")
+                try:
+                    f.write(bytearray(saveByteArray))
+                    f.flush()
+                    try:
+                        os.fsync(f.fileno())
+                    except OSError:
+                        pass
+                finally:
+                    f.close()
+                del f
+                gc.collect()
+                return 1
+            except PermissionError as e:
+                if attempt == max_attempts - 1:
+                    raise e
+                time.sleep(delay)
+            except Exception as e:
+                if attempt == max_attempts - 1:
+                    raise e
+                time.sleep(delay)
+        return 0
     def read_bytes(self, data: bytes) -> dict:
         """Parses bytes or bytearray object and returns a dictionary"""
         ba = bytearray(data)
@@ -382,10 +410,30 @@ class ES2Reader:
 
     def read_file(self, filepath: str) -> dict:
         """Reads file from disk and returns parsed dictionary"""
-        try:
-            with open(filepath, "rb") as f:
-                data = f.read()
-            return self.read_bytes(data)
-        except FileNotFoundError:
-            # print(f"File not found: {filepath}")
+        max_attempts = 5
+        delay = 0.05
+        data = None
+        for attempt in range(max_attempts):
+            try:
+                f = open(filepath, "rb")
+                try:
+                    data = f.read()
+                finally:
+                    f.close()
+                del f
+                gc.collect()
+                break
+            except PermissionError as e:
+                if attempt == max_attempts - 1:
+                    raise e
+                time.sleep(delay)
+            except FileNotFoundError:
+                return {}
+            except Exception as e:
+                if attempt == max_attempts - 1:
+                    raise e
+                time.sleep(delay)
+
+        if data is None:
             return {}
+        return self.read_bytes(data)

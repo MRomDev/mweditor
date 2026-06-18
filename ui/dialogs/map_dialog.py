@@ -46,11 +46,12 @@ class MapGraphicsView(QGraphicsView):
             super().contextMenuEvent(event)
 
 class MapDialog(QDialog):
-    def __init__(self, files_data, parent=None):
+    def __init__(self, files_data, parent=None, focus_transform_key=None):
         super().__init__(parent)
         self.setWindowTitle("Map")
         self.setGeometry(100, 100, 1280, 720)
         self.files_data = files_data
+        self.focus_transform_key = focus_transform_key
         
         self.scene = QGraphicsScene()
         self.view = MapGraphicsView()
@@ -217,7 +218,8 @@ class MapDialog(QDialog):
                         "x": t.pos.x,
                         "z": t.pos.z,
                         "type": "ITEM",
-                        "obj": data 
+                        "obj": data,
+                        "key": key
                     })
 
     def create_markers(self):
@@ -234,6 +236,8 @@ class MapDialog(QDialog):
             "LANDMARKS": (Qt.green, size_landmarks)
         }
         
+        focused_marker_pos = None
+
         for cat, items in self.category_items.items():
             parent = QTreeWidgetItem(self.tree)
             parent.setText(0, cat)
@@ -247,7 +251,6 @@ class MapDialog(QDialog):
                 node = QTreeWidgetItem(parent)
                 node.setText(0, item_data["name"])
                 node.setFlags(node.flags() | Qt.ItemIsUserCheckable)
-                node.setCheckState(0, Qt.Unchecked)
                 
                 # Create map marker
                 px, py = self.real_to_pixel(item_data["x"], item_data["z"])
@@ -259,11 +262,28 @@ class MapDialog(QDialog):
                 marker.setToolTip(item_data["name"])
                 marker.setData(0, item_data) # Store data
                 
-                marker.setVisible(False)
+                # Check if this is the focused item
+                is_focused = False
+                if self.focus_transform_key and item_data.get("key") and item_data.get("key").lower() == self.focus_transform_key.lower():
+                    is_focused = True
+                    focused_marker_pos = (px, py)
+                
+                if is_focused:
+                    node.setCheckState(0, Qt.Checked)
+                    marker.setVisible(True)
+                    parent.setExpanded(True)
+                else:
+                    node.setCheckState(0, Qt.Unchecked)
+                    marker.setVisible(False)
+                
                 self.scene.addItem(marker)
                 
                 node.setData(0, Qt.UserRole, marker)
                 self.markers[id(node)] = marker
+
+        if focused_marker_pos:
+            self.view.centerOn(focused_marker_pos[0], focused_marker_pos[1])
+            self.view.scale(2.5, 2.5)
 
     def on_tree_item_changed(self, item, column):
         # Update visibility based on check state

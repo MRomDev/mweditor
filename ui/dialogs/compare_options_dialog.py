@@ -3,6 +3,7 @@ from PyQt5.QtGui import QDesktopServices
 from PyQt5.QtCore import QUrl
 from es2reader import ES2Reader, Vector3, Vector4, Transform
 import os
+from utils import preserve_cwd
 
 class CompareOptionsDialog(QDialog):
     """Compare Options Dialog"""
@@ -14,9 +15,11 @@ class CompareOptionsDialog(QDialog):
         self.old_data = old_data
         
         # 1. Open External File Selection during initialization
-        self.external_file_path, _ = QFileDialog.getOpenFileName(
-            self, "Select File to Compare against", "", "Save Files (*.txt);;All Files (*)"
-        )
+        with preserve_cwd():
+            self.external_file_path, _ = QFileDialog.getOpenFileName(
+                self, "Select File to Compare against", "", "Save Files (*.txt);;All Files (*)",
+                options=QFileDialog.DontUseNativeDialog
+            )
 
         self.es2_reader = ES2Reader()
         self.new_data = self.es2_reader.read_file(self.external_file_path)

@@ -2,11 +2,13 @@ from PyQt5.QtWidgets import (
     QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
     QListWidget, QTableWidget, QTableWidgetItem, QLineEdit,
     QLabel, QAction, QFileDialog, QAbstractItemView, QDialog,
-    QPushButton, QHeaderView, QInputDialog, QMessageBox
+    QPushButton, QHeaderView, QInputDialog, QMessageBox, QActionGroup
 )
 import os
 from PyQt5.QtCore import Qt
+from ui.themes import DARK_THEME, LIGHT_THEME
 from es2reader import ES2Reader, Vector3, Vector4, Transform
+from utils import preserve_cwd
 from ui.dialogs.transform_dialog import TransformDialog
 from ui.dialogs.parts_order_dialog import PartsOrderDialog
 from ui.dialogs.amis_order_dialog import AmisOrderDialog
@@ -21,6 +23,8 @@ from ui.dialogs.compare_options_dialog import CompareOptionsDialog
 from ui.dialogs.map_dialog import MapDialog
 from ui.dialogs.about_dialog import AboutDialog
 from ui.dialogs.help_dialog import HelpDialog
+from ui.dialogs.parts_review_dialog import PartsReviewDialog
+from ui.dialogs.world_cleaner_dialog import WorldCleanerDialog
 from ui.data_group import DataGroup
 from ui.dialogs.filter_dialog import FilterDialog
 from ui.dialogs.edit_vector_dialog import EditVectorDialog
@@ -118,6 +122,10 @@ class MainWindow(QMainWindow):
         # Status bar (bottom)
         self.statusBar().showMessage("Ready")
 
+        # Apply theme from config (default to Dark)
+        current_theme = self.data_group.config_manager.get_setting("theme", "Dark")
+        self.apply_theme(current_theme)
+
     def create_menu(self):
         """Create menu"""
         menubar = self.menuBar()
@@ -170,31 +178,56 @@ class MainWindow(QMainWindow):
         # Tools Menu
         tools_menu = menubar.addMenu("Tools")
 
-        self.teleport_action = QAction("Teleport Object", self)
-        self.teleport_action.triggered.connect(self.show_teleport_dialog)
-        self.teleport_action.setEnabled(False)
-        tools_menu.addAction(self.teleport_action)
+        # Submenu: Parts & Maintenance
+        parts_menu = tools_menu.addMenu("Parts & Maintenance")
+
+        self.parts_review_action = QAction("Parts Review", self)
+        self.parts_review_action.triggered.connect(self.show_parts_review_dialog)
+        self.parts_review_action.setEnabled(False)
+        parts_menu.addAction(self.parts_review_action)
 
         self.report_action = QAction("Rivett Report", self)
         self.report_action.triggered.connect(self.show_report_dialog)
         self.report_action.setEnabled(False)
-        tools_menu.addAction(self.report_action)
+        parts_menu.addAction(self.report_action)
 
-        self.keys_action = QAction("Manage Keys", self)
-        self.keys_action.triggered.connect(self.show_keys_dialog)
-        self.keys_action.setEnabled(False)
-        tools_menu.addAction(self.keys_action)
+        self.parts_order_action = QAction("Parts Order", self)
+        self.parts_order_action.triggered.connect(self.show_parts_order_dialog)
+        self.parts_order_action.setEnabled(False)
+        parts_menu.addAction(self.parts_order_action)
+
+        self.amis_order_action = QAction("Amis Order", self)
+        self.amis_order_action.triggered.connect(self.show_amis_order_dialog)
+        self.amis_order_action.setEnabled(False)
+        parts_menu.addAction(self.amis_order_action)
+
+        # Submenu: World & Map
+        world_menu = tools_menu.addMenu("World & Map")
+
+        self.map_action = QAction("Map", self)
+        self.map_action.triggered.connect(self.show_map_dialog)
+        self.map_action.setEnabled(False)
+        world_menu.addAction(self.map_action)
+
+        self.teleport_action = QAction("Teleport Object", self)
+        self.teleport_action.triggered.connect(self.show_teleport_dialog)
+        self.teleport_action.setEnabled(False)
+        world_menu.addAction(self.teleport_action)
 
         self.time_action = QAction("Time", self)
         self.time_action.triggered.connect(self.show_time_dialog)
         self.time_action.setEnabled(False)
-        tools_menu.addAction(self.time_action)
+        world_menu.addAction(self.time_action)
 
-        # Items Submenu
+        self.world_cleaner_action = QAction("World Cleaner", self)
+        self.world_cleaner_action.triggered.connect(self.show_world_cleaner_dialog)
+        self.world_cleaner_action.setEnabled(False)
+        world_menu.addAction(self.world_cleaner_action)
+
+        # Submenu: Items
         self.items_menu = tools_menu.addMenu("Items")
         self.spawn_action = QAction("Spawn items", self)
         self.spawn_action.triggered.connect(self.show_spawn_dialog)
-        #self.spawn_action.setEnabled(False)
         self.items_menu.addAction(self.spawn_action)
 
         cleanup_action = QAction("Clean up items", self)
@@ -203,17 +236,13 @@ class MainWindow(QMainWindow):
 
         self.items_menu.setEnabled(False)
 
-        self.parts_order_action = QAction("Parts Order", self)
-        self.parts_order_action.triggered.connect(self.show_parts_order_dialog)
-        self.parts_order_action.setEnabled(False)
-        tools_menu.addAction(self.parts_order_action)
-
-        self.amis_order_action = QAction("Amis Order", self)
-        self.amis_order_action.triggered.connect(self.show_amis_order_dialog)
-        self.amis_order_action.setEnabled(False)
-        tools_menu.addAction(self.amis_order_action)
-
         tools_menu.addSeparator()
+
+        # Utilities directly in Tools menu
+        self.keys_action = QAction("Manage Keys", self)
+        self.keys_action.triggered.connect(self.show_keys_dialog)
+        self.keys_action.setEnabled(False)
+        tools_menu.addAction(self.keys_action)
 
         self.compare_action = QAction("Compare to Save", self)
         self.compare_action.triggered.connect(self.show_compare_dialog)
@@ -223,11 +252,6 @@ class MainWindow(QMainWindow):
         self.issue_action = QAction("Issue Report", self)
         self.issue_action.setEnabled(False) # Not implemented
         tools_menu.addAction(self.issue_action)
-
-        self.map_action = QAction("Map", self)
-        self.map_action.triggered.connect(self.show_map_dialog)
-        self.map_action.setEnabled(False)
-        tools_menu.addAction(self.map_action)
 
         # Options Menu
         options_menu = menubar.addMenu("Options")
@@ -257,6 +281,22 @@ class MainWindow(QMainWindow):
         check_action.setChecked(True)
         options_menu.addAction(check_action)
 
+        options_menu.addSeparator()
+        theme_menu = options_menu.addMenu("Theme")
+        theme_group = QActionGroup(self)
+
+        self.dark_theme_action = QAction("Dark", self)
+        self.dark_theme_action.setCheckable(True)
+        self.dark_theme_action.triggered.connect(lambda: self.apply_theme("Dark"))
+        theme_menu.addAction(self.dark_theme_action)
+        theme_group.addAction(self.dark_theme_action)
+
+        self.light_theme_action = QAction("Light", self)
+        self.light_theme_action.setCheckable(True)
+        self.light_theme_action.triggered.connect(lambda: self.apply_theme("Light"))
+        theme_menu.addAction(self.light_theme_action)
+        theme_group.addAction(self.light_theme_action)
+
 
 
         # Help Menu
@@ -270,6 +310,14 @@ class MainWindow(QMainWindow):
         about_action.triggered.connect(self.show_about_dialog)
         help_menu.addAction(about_action)
 
+        # Debug Menu
+        import sys
+        if "--debug" in sys.argv or "-d" in sys.argv or "debug" in sys.argv:
+            debug_menu = menubar.addMenu("Debug")
+            dump_action = QAction("Dump Unpacked Data", self)
+            dump_action.triggered.connect(self.dump_unpacked_data)
+            debug_menu.addAction(dump_action)
+
     #def file_open(self):
     #    """Відкрити файл"""
     #    filename, _ = QFileDialog.getOpenFileName(
@@ -280,9 +328,11 @@ class MainWindow(QMainWindow):
     #        self.saveFileName = filename
     def file_open(self):
         """Open a single file"""
-        filename, _ = QFileDialog.getOpenFileName(
-            self, "Open Save File", "", "Save Files (*.txt);;All Files (*)"
-        )
+        with preserve_cwd():
+            filename, _ = QFileDialog.getOpenFileName(
+                self, "Open Save File", "", "Save Files (*.txt);;All Files (*)",
+                options=QFileDialog.DontUseNativeDialog
+            )
 
         if filename:
             self.close_all_files()
@@ -297,7 +347,11 @@ class MainWindow(QMainWindow):
 
     def open_save_folder(self):
         """Open save folder"""
-        directory = QFileDialog.getExistingDirectory(self, "Select Save Directory")
+        with preserve_cwd():
+            directory = QFileDialog.getExistingDirectory(
+                self, "Select Save Directory",
+                options=QFileDialog.DontUseNativeDialog
+            )
         if directory:
             # Files to look for
             self.close_all_files()
@@ -386,9 +440,11 @@ class MainWindow(QMainWindow):
         has_items2 = "items2" in types # Not strictly used for disabling yet but available
         
         self.report_action.setEnabled(has_carparts)
+        self.parts_review_action.setEnabled(has_carparts)
         self.parts_order_action.setEnabled(has_savefile)
         self.amis_order_action.setEnabled(has_savefile)
         self.time_action.setEnabled(has_savefile)
+        self.world_cleaner_action.setEnabled(has_savefile)
         self.items_menu.setEnabled(has_items2)
         self.keys_action.setEnabled(has_savefile)
 
@@ -493,6 +549,11 @@ class MainWindow(QMainWindow):
             # self.files_data["carparts.txt"] = dialog.get_data() # Not needed if dict modified in place
             self.update_list()
 
+    def show_parts_review_dialog(self):
+        """Show Parts Review dialog"""
+        dialog = PartsReviewDialog(self.files_data, self)
+        dialog.exec_()
+
     def show_keys_dialog(self):
         """Show keys management dialog"""
         if "savefile" not in self.loaded_file_types.values():
@@ -560,9 +621,9 @@ class MainWindow(QMainWindow):
         dialog = CompareOptionsDialog(self.files_data, self)
         dialog.exec_()
 
-    def show_map_dialog(self):
+    def show_map_dialog(self, focus_transform_key=None):
         """Show Map dialog"""
-        dialog = MapDialog(self.files_data, self)
+        dialog = MapDialog(self.files_data, self, focus_transform_key)
         dialog.exec_()
 
     def show_parts_order_dialog(self):
@@ -867,12 +928,25 @@ class MainWindow(QMainWindow):
         
         
         # "gametime" or "timeofday" - assume 0-24
-        # If not found, maybe "worldtime" modulo 24?
-        # Let's look for "time" in keys
-        # For this refactor, I will setup the dialog and just log if keys missing
+        # Extract time and day from data
+        data = self.current_view_data
         
-        # Get Timetable from Config
-        timetable = self.data_group.config_manager.get_raw_section("Event_Timetable")
+        # WorldTime
+        val_time = 0.0
+        if "WorldTime" in data:
+            val_time = data["WorldTime"]["value"]
+            
+        # WorldDay
+        val_day = 0
+        if "WorldDay" in data:
+            val_day = data["WorldDay"]["value"]
+            
+        # Timetable
+        # Let's check for keys containing "timetable"
+        timetable = {}
+        for key in data.keys():
+            if "timetable" in key.lower() and "type" in data[key] and data[key]["type"] == "FLOAT":
+                timetable[key] = data[key]["value"]
         
         dialog = TimeDialog(self)
         dialog.set_data(val_time, val_day, timetable)
@@ -884,7 +958,98 @@ class MainWindow(QMainWindow):
             # Update list
             self.update_list()
 
+    def show_world_cleaner_dialog(self):
+        """Show World Cleaner dialog"""
+        dialog = WorldCleanerDialog(self.files_data, self)
+        if dialog.exec_() == QDialog.Accepted:
+            self.statusBar().showMessage("World Cleaner applied.")
+            self.update_list()
 
     def on_search_text_changed(self, text):
         self.filter_input = text
         self.update_list()
+
+    def dump_unpacked_data(self):
+        if not self.files_data:
+            QMessageBox.warning(self, "No Files Open", "There are no open save files to dump.")
+            return
+            
+        import datetime
+        import json
+        
+        # Format date and time
+        now_str = datetime.datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
+        folder_name = f"dump-{now_str}"
+        
+        try:
+            os.makedirs(folder_name, exist_ok=True)
+            
+            def serialize_value(val):
+                cls_name = val.__class__.__name__
+                if cls_name == "Vector3":
+                    return {"x": val.x, "y": val.y, "z": val.z}
+                elif cls_name == "Vector4":
+                    return {"x": val.x, "y": val.y, "z": val.z, "w": val.w}
+                elif cls_name == "Color":
+                    return {"r": val.r, "g": val.g, "b": val.b, "a": val.a}
+                elif cls_name == "Transform":
+                    return {
+                        "pos": serialize_value(val.pos),
+                        "rot": serialize_value(val.rot),
+                        "scale": serialize_value(val.scale),
+                        "layer": val.layer
+                    }
+                elif isinstance(val, list):
+                    return [serialize_value(item) for item in val]
+                elif isinstance(val, dict):
+                    return {k: serialize_value(v) for k, v in val.items()}
+                return val
+            
+            for basename, data in self.files_data.items():
+                serialized_data = {}
+                for entry_name, content in data.items():
+                    serialized_data[entry_name] = {
+                        "value": serialize_value(content["value"]),
+                        "type": content["type"]
+                    }
+                
+                file_path = os.path.join(folder_name, f"{basename}.json")
+                with open(file_path, "w", encoding="utf-8") as f:
+                    json.dump(serialized_data, f, indent=4, ensure_ascii=False)
+            
+            # Open the folder in Explorer for user convenience
+            try:
+                abs_path = os.path.abspath(folder_name)
+                os.startfile(abs_path)
+            except Exception:
+                pass
+                
+            QMessageBox.information(
+                self, "Success",
+                f"Successfully dumped {len(self.files_data)} files to folder:\n\"{folder_name}\""
+            )
+        except Exception as e:
+            QMessageBox.critical(self, "Error", f"Failed to dump data: {e}")
+
+    def apply_theme(self, theme_name):
+        from PyQt5.QtWidgets import QApplication
+        
+        # Save theme setting persistently
+        self.data_group.config_manager.set_setting("theme", theme_name)
+        
+        # Set dynamic property on QApplication instance
+        app = QApplication.instance()
+        if app:
+            app.setProperty("theme_name", theme_name)
+            
+        # Select style sheet
+        qss = DARK_THEME if theme_name == "Dark" else LIGHT_THEME
+        
+        # Apply to entire application
+        if app:
+            app.setStyleSheet(qss)
+            
+        # Update checkmarks in UI
+        if hasattr(self, 'dark_theme_action') and hasattr(self, 'light_theme_action'):
+            self.dark_theme_action.setChecked(theme_name == "Dark")
+            self.light_theme_action.setChecked(theme_name == "Light")
