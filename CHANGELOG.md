@@ -3,7 +3,7 @@
 All notable changes to My Winter Editor. The build number is shown in the window title,
 in About and in the exe's file properties.
 
-## 1.0 (not released yet)
+## 1.0 (2026-12-26)
 
 Changes since **1.0 Alpha**.
 
