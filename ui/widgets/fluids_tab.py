@@ -33,12 +33,18 @@ class FluidsTab(QWidget):
         right_layout = QVBoxLayout()
         info_label = QLabel(
             "Click on a value to edit it.\n\n"
-            "Fluids Levels:\n"
-            "- Fuel: ~35L Capacity\n"
-            "- Oil: ~3-4L Capacity\n"
-            "- Coolant: ~6-7L Capacity\n"
-            "- Brake/Clutch Fluid: ~1L Capacity\n"
-            "\n'Good' status indicates level is within nominal operating range."
+            "Capacities (from the game):\n"
+            "- Fuel tank: 54 L, fuel cell: 19 L\n"
+            "- Engine oil: 3.7 L. Less oil = more engine wear all the time,"
+            " so keep it full.\n"
+            "- Oil contamination: 0 (fresh) - 100. Dirty oil makes the engine wear"
+            " a little faster (about +10% at 100). The oil filter stops cleaning"
+            " when it is full of dirt.\n"
+            "- Coolant: 8.5 L. More coolant cools better; under 70 C the"
+            " thermostat stays closed, over 95 C the engine overheats.\n"
+            "- Brake fluid: 1.0 L per master cylinder\n"
+            "- Gearbox oil (ATF): 6.3 L\n"
+            "\nValues above the capacity are cut to it by the game."
         )
         info_label.setWordWrap(True)
         info_label.setAlignment(Qt.AlignTop)
@@ -53,11 +59,11 @@ class FluidsTab(QWidget):
         fluids = [
             ("Fuel level", "FuelLevel", (1.0, 54.0)),
             ("Fuel cell level", "FuelCellLevel", (1.0, 19.0)),
-            ("Engine oil level", "OilLevel", (2.0, 3.7)),
-            ("Engine oil condition", "OilCondition", (0.0, 3.5)),
-            ("Coolant level", "CoolantLevel", (5.5, 8.5)),
+            ("Engine oil level", "OilLevel", (3.0, 3.7)),
+            ("Engine oil contamination", "OilCondition", (0.0, 50.0)),
+            ("Coolant level", "CoolantLevel", (7.0, 8.5)),
             ("Brake fluid", "BrakeFluid", (0.8, 1.0)),
-            ("AT fluid", "ATFluid", (5.0, 6.5)),
+            ("Gearbox oil (ATF)", "ATFluid", (5.5, 6.3)),
         ]
 
         for row, (name, key, good_range) in enumerate(fluids):

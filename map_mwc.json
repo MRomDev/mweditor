@@ -1,0 +1,15 @@
+{
+ "image": "map_mwc.webp",
+ "width": 10600,
+ "height": 9229,
+ "ppm": 2.0,
+ "geometry": {
+  "origin_x": -2300,
+  "v_top": 2700.487,
+  "tilt_deg": 3,
+  "cos": 0.9986295347545738,
+  "sin": 0.052335956242943835,
+  "stretch": 1.001372345997921,
+  "formula": "u = x ; v = z*cos + y*sin ; px = (u - origin_x)*ppm ; py = (v_top - v)*ppm*stretch"
+ }
+}

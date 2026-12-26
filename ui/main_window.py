@@ -9,6 +9,7 @@ from PyQt5.QtCore import Qt
 from ui.themes import DARK_THEME, LIGHT_THEME
 from es2reader import ES2Reader, Vector3, Vector4, Transform
 from utils import preserve_cwd
+from ui import save_backup, save_check
 from ui.dialogs.transform_dialog import TransformDialog
 from ui.dialogs.parts_order_dialog import PartsOrderDialog
 from ui.dialogs.amis_order_dialog import AmisOrderDialog
@@ -57,10 +58,25 @@ class MainWindow(QMainWindow):
         self.carpartsfilename = ""
         self.itemsfilename = ""
 
+        # Plugins (folder "plugins" next to the editor)
+        from ui.plugin_manager import PluginManager
+        self.plugin_manager = PluginManager(self, self.data_group.config_manager)
+        self.plugin_manager.load_all()
+        self.plugin_manager.build_menu(self.menuBar(), before=self.help_menu.menuAction())
+
+        # Options > Check For Updates: ask GitHub once, shortly after start (silent when offline)
+        if self.update_action.isChecked():
+            from PyQt5.QtCore import QTimer
+            QTimer.singleShot(2000, lambda: self.check_for_updates(manual=False))
 
     def init_ui(self):
         """Initialize the User Interface"""
-        self.setWindowTitle("MWEditor")
+        from ui.version import FULL_VERSION
+        self.setWindowTitle(f"MWEditor {FULL_VERSION}")
+        from ui.app_icon import app_icon
+        icon = app_icon()
+        if icon is not None:
+            self.setWindowIcon(icon)
         # Convert DLU to pixels (multiplier ~1.75)
         self.setGeometry(100, 100, 1006, 439)
 
@@ -158,15 +174,18 @@ class MainWindow(QMainWindow):
         file_menu.addSeparator()
 
         explorer_action = QAction("Open in explorer", self)
-        explorer_action.setEnabled(False)
+        explorer_action.setStatusTip("Open the folder of the open save (or the game's save folder)")
+        explorer_action.triggered.connect(self.open_in_explorer)
         file_menu.addAction(explorer_action)
 
         game_action = QAction("Launch game", self)
-        game_action.setEnabled(False) # Not implemented
+        game_action.setStatusTip("Start mywintercar.exe from the game folder (Options > Game Folder...)")
+        game_action.triggered.connect(self.launch_game)
         file_menu.addAction(game_action)
 
         game_steam_action = QAction("Launch game (steam)", self)
-        game_steam_action.setEnabled(False) # Not implemented
+        game_steam_action.setStatusTip("Start the game through Steam")
+        game_steam_action.triggered.connect(self.launch_game_steam)
         file_menu.addAction(game_steam_action)
 
         file_menu.addSeparator()
@@ -219,7 +238,7 @@ class MainWindow(QMainWindow):
         self.time_action.setEnabled(False)
         world_menu.addAction(self.time_action)
 
-        self.world_cleaner_action = QAction("World Cleaner", self)
+        self.world_cleaner_action = QAction("Item Cleaner", self)
         self.world_cleaner_action.triggered.connect(self.show_world_cleaner_dialog)
         self.world_cleaner_action.setEnabled(False)
         world_menu.addAction(self.world_cleaner_action)
@@ -250,36 +269,49 @@ class MainWindow(QMainWindow):
         tools_menu.addAction(self.compare_action)
 
         self.issue_action = QAction("Issue Report", self)
-        self.issue_action.setEnabled(False) # Not implemented
+        self.issue_action.setStatusTip("List values in the open files the game would not expect")
+        self.issue_action.triggered.connect(self.show_issue_report)
+        self.issue_action.setEnabled(False)
         tools_menu.addAction(self.issue_action)
 
         # Options Menu
         options_menu = menubar.addMenu("Options")
 
-        backup_action = QAction("Make Backup", self)
-        backup_action.setCheckable(True)
-        backup_action.setChecked(True)
-        options_menu.addAction(backup_action)
+        self.backup_action = QAction("Make Backup", self)
+        self.backup_action.setCheckable(True)
+        self.backup_action.setChecked(
+            self.data_group.config_manager.get_setting("make_backup", "1") != "0")
+        self.backup_action.setStatusTip(
+            f"Copy save files to '{save_backup.BACKUP_DIR_NAME}' next to them before saving")
+        self.backup_action.toggled.connect(
+            lambda on: self.data_group.config_manager.set_setting("make_backup", "1" if on else "0"))
+        options_menu.addAction(self.backup_action)
 
-        update_action = QAction("Check For Updates", self)
-        update_action.setCheckable(True)
-        update_action.setChecked(True)
-        options_menu.addAction(update_action)
+        open_backups_action = QAction("Open Backups Folder", self)
+        open_backups_action.triggered.connect(self.open_backups_folder)
+        options_menu.addAction(open_backups_action)
 
-        euler_action = QAction("Use Euler Angles", self)
-        euler_action.setCheckable(True)
-        euler_action.setChecked(True)
-        options_menu.addAction(euler_action)
+        self.game_folder_action = QAction("Game Folder...", self)
+        self.game_folder_action.triggered.connect(self.choose_game_folder)
+        options_menu.addAction(self.game_folder_action)
+        self._update_game_folder_action()
 
-        rawnames_action = QAction("Display Raw Names", self)
-        rawnames_action.setCheckable(True)
-        rawnames_action.setChecked(True)
-        options_menu.addAction(rawnames_action)
-
-        check_action = QAction("Check issues when saving", self)
-        check_action.setCheckable(True)
-        check_action.setChecked(True)
-        options_menu.addAction(check_action)
+        options_menu.addSeparator()
+        self.update_action = self._option_action(
+            options_menu, "Check For Updates", "check_updates", True,
+            "Look for a newer release on GitHub when the editor starts")
+        self.euler_action = self._option_action(
+            options_menu, "Use Euler Angles", "euler_angles", True,
+            "Edit rotations as X/Y/Z angles in degrees instead of a quaternion")
+        self.rawnames_action = self._option_action(
+            options_menu, "Display Raw Names", "raw_names", False,
+            "Show save keys (VIN1331) instead of part names (Alternator 1)",
+            self._set_raw_names)
+        from ui import names
+        names.set_raw(self.rawnames_action.isChecked())
+        self.check_action = self._option_action(
+            options_menu, "Check issues when saving", "check_issues", True,
+            "Warn about impossible values (NaN, wear outside 0-100 ...) before saving")
 
         options_menu.addSeparator()
         theme_menu = options_menu.addMenu("Theme")
@@ -300,11 +332,20 @@ class MainWindow(QMainWindow):
 
 
         # Help Menu
-        help_menu = menubar.addMenu("?")
+        help_menu = self.help_menu = menubar.addMenu("?")
 
         help_action = QAction("Help", self)
         help_action.triggered.connect(self.show_help_dialog)
         help_menu.addAction(help_action)
+
+        bug_action = QAction("Report a Bug...", self)
+        bug_action.setStatusTip("Open the editor's issue page on GitHub")
+        bug_action.triggered.connect(self.report_bug)
+        help_menu.addAction(bug_action)
+
+        check_updates_action = QAction("Check for Updates...", self)
+        check_updates_action.triggered.connect(lambda: self.check_for_updates(manual=True))
+        help_menu.addAction(check_updates_action)
 
         about_action = QAction("About", self)
         about_action.triggered.connect(self.show_about_dialog)
@@ -329,14 +370,14 @@ class MainWindow(QMainWindow):
     def file_open(self):
         """Open a single file"""
         with preserve_cwd():
-            filename, _ = QFileDialog.getOpenFileName(
-                self, "Open Save File", "", "Save Files (*.txt);;All Files (*)",
-                options=QFileDialog.DontUseNativeDialog
-            )
+            from ui import file_dialogs
+            filename, _ = file_dialogs.open_file(
+                self, "Open Save File", "", "Save Files (*.txt);;All Files (*)")
 
         if filename:
             self.close_all_files()
-            self.load_file(filename)
+            if not self.load_file(filename):
+                return
             self.save_action.setEnabled(True)
             self.compare_action.setEnabled(True)
             self.issue_action.setEnabled(True)
@@ -348,10 +389,8 @@ class MainWindow(QMainWindow):
     def open_save_folder(self):
         """Open save folder"""
         with preserve_cwd():
-            directory = QFileDialog.getExistingDirectory(
-                self, "Select Save Directory",
-                options=QFileDialog.DontUseNativeDialog
-            )
+            from ui import file_dialogs
+            directory = file_dialogs.existing_directory(self, "Select Save Directory")
         if directory:
             # Files to look for
             self.close_all_files()
@@ -359,8 +398,7 @@ class MainWindow(QMainWindow):
             loaded_count = 0
             for fname in target_files:
                 full_path = os.path.join(directory, fname)
-                if os.path.exists(full_path):
-                    self.load_file(full_path)
+                if os.path.exists(full_path) and self.load_file(full_path):
                     loaded_count += 1
             
             if loaded_count > 0:
@@ -375,10 +413,20 @@ class MainWindow(QMainWindow):
                 QMessageBox.warning(self, "Error", "No compatible save files found in directory.")
 
     def load_file(self, filename):
-        """Helper to load a file into files_data"""
+        """Load a save file into files_data. Returns True if it was opened.
+
+        A file the reader could not read completely is NOT opened: saving it back would
+        write only the part that was read and lose the rest of the save."""
         try:
             basename = os.path.basename(filename)
             data = self.reader.read_file(filename)
+            problem = getattr(self.reader, "last_problem", None)
+            if problem:
+                hint = ("Saving a partly read file would lose the rest of it. "
+                        "Restore it from 'MWE Backups' or from Steam Cloud."
+                        if "cut off" in problem else "Choose a save file of the game.")
+                self.report_error("Open file", f"{basename} was not opened: {problem}.\n\n{hint}")
+                return False
             self.files_data[basename] = data
             self.files_visibility[basename] = True
             self.file_paths[basename] = filename
@@ -398,10 +446,11 @@ class MainWindow(QMainWindow):
             # Use default parameter to capture current filename in lambda
             action.triggered.connect(lambda checked, fname=filename: self.save_single_file(fname))
             self.save_submenu.addAction(action)
-            
+            return True
+
         except Exception as e:
-            # print(f"Error loading {filename}: {e}")
-            pass
+            self.report_error("Open file", f"Could not open {os.path.basename(filename)}.", e)
+            return False
 
     def save_single_file(self, filename):
         """Save a specific file"""
@@ -409,8 +458,12 @@ class MainWindow(QMainWindow):
             basename = os.path.basename(filename)
             if basename in self.files_data:
                 data = self.files_data[basename]
-                self.reader.save_file(data, filename)
-                self.statusBar().showMessage(f"Saved {basename}")
+                if not self.confirm_save_issues({basename: data}):
+                    return
+                copy = save_backup.save_with_backup(
+                    self.reader, data, filename, self.backup_action.isChecked())
+                self.statusBar().showMessage(
+                    f"Saved {basename}" + (f" (backup: {os.path.dirname(copy)})" if copy else ""))
             else:
                 QMessageBox.warning(self, "Error", f"Data for {basename} not found in memory.")
         except Exception as e:
@@ -447,6 +500,8 @@ class MainWindow(QMainWindow):
         self.world_cleaner_action.setEnabled(has_savefile)
         self.items_menu.setEnabled(has_items2)
         self.keys_action.setEnabled(has_savefile)
+        if getattr(self, "plugin_manager", None):
+            self.plugin_manager.files_changed()
 
     def close_all_files(self):
         """Closes all loaded files"""
@@ -472,15 +527,193 @@ class MainWindow(QMainWindow):
 
     def file_save(self):
         """Save all loaded files"""
+        if not self.confirm_save_issues(
+                {b: d for b, d in self.files_data.items() if b in self.file_paths}):
+            return
+        stamp = save_backup.new_backup_stamp()
+        make_backup = self.backup_action.isChecked()
+        saved, backup_dir = [], None
         try:
             for basename, data in self.files_data.items():
                 if basename in self.file_paths:
                     path = self.file_paths[basename]
-                    self.reader.save_file(data, path)
-                    # print(f"Saved {basename} to {path}")
-            self.statusBar().showMessage("All files saved.")
+                    copy = save_backup.save_with_backup(self.reader, data, path, make_backup, stamp)
+                    backup_dir = os.path.dirname(copy) if copy else backup_dir
+                    saved.append(basename)
+            self.statusBar().showMessage(
+                "All files saved." + (f" Backup: {backup_dir}" if backup_dir else ""))
         except Exception as e:
-            QMessageBox.critical(self, "Error Saving", str(e))
+            done = f"\n\nAlready saved: {', '.join(saved)}" if saved else ""
+            QMessageBox.critical(self, "Error Saving", f"{e}{done}")
+
+    def check_for_updates(self, manual=False):
+        """Ask GitHub for a newer release. manual=True also reports 'up to date' and errors."""
+        from ui.update_check import UpdateChecker
+        from ui.version import APP_VERSION, RELEASES_URL
+        checker = self._update_checker = UpdateChecker(self)
+
+        def done(release, error):
+            if release:
+                tag = release.get("tag_name", "")
+                box = QMessageBox(self)
+                box.setIcon(QMessageBox.Information)
+                box.setWindowTitle("Update available")
+                box.setText(f"{release.get('name') or tag} is available.\n"
+                            f"You have version {APP_VERSION}.")
+                open_btn = box.addButton("Open download page", QMessageBox.AcceptRole)
+                box.addButton("Later", QMessageBox.RejectRole)
+                box.exec_()
+                if box.clickedButton() is open_btn:
+                    from PyQt5.QtCore import QUrl
+                    from PyQt5.QtGui import QDesktopServices
+                    QDesktopServices.openUrl(QUrl(release.get("html_url") or RELEASES_URL))
+            elif manual and error:
+                QMessageBox.warning(self, "Check for Updates",
+                                    f"Could not reach GitHub:\n{error}\n\nReleases: {RELEASES_URL}")
+            elif manual:
+                QMessageBox.information(self, "Check for Updates",
+                                        f"You have the newest version ({APP_VERSION}).")
+            elif error:
+                print(f"[update check] {error}")
+        checker.finished.connect(done)
+        checker.check()
+
+    def confirm_save_issues(self, files):
+        """Options > Check issues when saving: warn about impossible values. True = go on."""
+        if not self.check_action.isChecked():
+            return True
+        issues = save_check.find_issues(files)
+        if not issues:
+            return True
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Warning)
+        box.setWindowTitle("Check before saving")
+        box.setText(f"Found {len(issues)} value(s) the game would not expect.\nSave anyway?")
+        box.setDetailedText(save_check.describe(issues, limit=200))
+        box.setInformativeText(save_check.describe(issues, limit=8))
+        save_btn = box.addButton("Save anyway", QMessageBox.AcceptRole)
+        box.addButton(QMessageBox.Cancel)
+        box.setDefaultButton(QMessageBox.Cancel)
+        box.exec_()
+        return box.clickedButton() is save_btn
+
+    def report_error(self, title, message, exc=None):
+        """Show an error instead of swallowing it: message, the exception, details on demand."""
+        import sys
+        import traceback
+        details = "".join(traceback.format_exception(type(exc), exc, exc.__traceback__)) if exc else ""
+        if details:
+            print(f"[{title}] {message}\n{details}", file=sys.stderr)
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Warning)
+        box.setWindowTitle(title)
+        box.setText(message)
+        if exc is not None:
+            box.setInformativeText(f"{type(exc).__name__}: {exc}")
+            box.setDetailedText(details)
+        box.exec_()
+
+    # --- game folder, launching, reports -------------------------------------
+    def _config(self):
+        return self.data_group.config_manager
+
+    def _update_game_folder_action(self):
+        from ui import game_path
+        d = game_path.game_dir(self._config())
+        how = "chosen" if game_path.saved(self._config()) else "found in Steam"
+        tip = f"Game folder ({how}): {d}" if d else "Game folder: not set - choose it here"
+        self.game_folder_action.setText("Game Folder..." if d else "Game Folder... (not set)")
+        self.game_folder_action.setStatusTip(tip)
+        self.game_folder_action.setToolTip(tip)
+
+    def choose_game_folder(self):
+        """Options > Game Folder...: pick and remember the My Winter Car folder."""
+        from ui import game_path
+        cfg = self._config()
+        start = game_path.game_dir(cfg) or ""
+        with preserve_cwd():
+            from ui import file_dialogs
+            d = file_dialogs.existing_directory(
+                self, "Select the My Winter Car folder (with mywintercar.exe)", start)
+        if not d:
+            return
+        folder = game_path.normalize(d)
+        if not folder:
+            QMessageBox.warning(self, "Game Folder",
+                                f"No {game_path.EXE_NAME} and {game_path.DATA_NAME} in:\n{d}\n\n"
+                                "Choose the folder My Winter Car is installed in.")
+            return
+        cfg.set_setting(game_path.SETTING, folder)
+        self._update_game_folder_action()
+        if getattr(self, "plugin_manager", None):
+            self.plugin_manager.update_requirements()
+        self.statusBar().showMessage(f"Game folder: {folder}")
+
+    def open_in_explorer(self):
+        paths = list(self.file_paths.values()) if getattr(self, "file_paths", None) else []
+        folder = os.path.dirname(paths[0]) if paths else os.path.join(
+            os.path.expanduser("~"), "AppData", "LocalLow", "Amistech", "My Winter Car")
+        if os.path.isdir(folder):
+            os.startfile(folder)
+        else:
+            QMessageBox.information(self, "Open in explorer", f"Folder not found:\n{folder}")
+
+    def launch_game(self):
+        from ui import game_path
+        if not game_path.game_dir(self._config()):
+            self.choose_game_folder()
+            if not game_path.game_dir(self._config()):
+                return
+        try:
+            d = game_path.launch(self._config())
+            self.statusBar().showMessage(f"Started the game from {d}")
+        except Exception as e:
+            QMessageBox.warning(self, "Launch game", f"Could not start the game:\n{e}")
+
+    def launch_game_steam(self):
+        from ui import game_path
+        try:
+            game_path.launch_steam()
+            self.statusBar().showMessage("Asked Steam to start My Winter Car")
+        except Exception as e:
+            QMessageBox.warning(self, "Launch game (steam)", f"Could not start Steam:\n{e}")
+
+    def show_issue_report(self):
+        """Tools > Issue Report: the save check on all open files, on demand."""
+        files = getattr(self, "files_data", {}) or {}
+        issues = save_check.find_issues(files)
+        if not issues:
+            QMessageBox.information(self, "Issue Report",
+                                    f"No problems found in {len(files)} open file(s).")
+            return
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Warning)
+        box.setWindowTitle("Issue Report")
+        box.setText(f"Found {len(issues)} value(s) the game would not expect.")
+        box.setInformativeText(save_check.describe(issues, limit=10))
+        box.setDetailedText(save_check.describe(issues, limit=500))
+        box.exec_()
+
+    def report_bug(self):
+        from PyQt5.QtCore import QUrl
+        from PyQt5.QtGui import QDesktopServices
+        from ui.version import ISSUES_URL
+        QDesktopServices.openUrl(QUrl(ISSUES_URL))
+
+    def open_backups_folder(self):
+        paths = list(self.file_paths.values()) if getattr(self, "file_paths", None) else []
+        if not paths:
+            QMessageBox.information(self, "Backups",
+                                    "Open a save file first: backups are kept next to the save files, "
+                                    f"in the '{save_backup.BACKUP_DIR_NAME}' folder.")
+            return
+        root = save_backup.backup_root(paths[0])
+        if not os.path.isdir(root):
+            QMessageBox.information(self, "Backups", f"No backups yet.\n\nThey will be saved to:\n{root}")
+            return
+        from PyQt5.QtCore import QUrl
+        from PyQt5.QtGui import QDesktopServices
+        QDesktopServices.openUrl(QUrl.fromLocalFile(root))
         
     def update_list(self):
         self.object_list.clear()
@@ -494,13 +727,18 @@ class MainWindow(QMainWindow):
 
         grouped_data, ungrouped_data = self.data_group.group_data(self.current_view_data)
         
+        def nav_name(key):
+            # Two parts can share a display name (e.g. three "Register Plate" kinds):
+            # keep both visible by adding the save key to the later one
+            name = self.translate_vin(key)
+            return name if name not in self.dataNavigator else f"{name} ({key})"
         for key, content in grouped_data.items():
-            self.dataNavigator[self.translate_vin(key)] = {
+            self.dataNavigator[nav_name(key)] = {
                 "key": key,
                 "entries": content
             }
         for data in ungrouped_data:
-            self.dataNavigator[self.translate_vin(data)] = {
+            self.dataNavigator[nav_name(data)] = {
                 "key": data,
                 "entries": [data]
             }
@@ -684,10 +922,9 @@ class MainWindow(QMainWindow):
                             "value": Transform(Vector3(tx, ty, tz), Vector4(0.027, -0.266, 0.016, 0.963), Vector3(1.0, 1.0, 1.0), 'ITEM'),
                             "type": "TRANSFORM"
                         }
-                    except ValueError:
-                         # Fallback or error
-                         # print("Invalid coords")
-                         pass
+                    except ValueError as e:
+                         self.report_error("Parts order", "Delivery coordinates must be numbers; "
+                                           "the order was added without a delivery point.", e)
                 else:
                     # Time-based Delivery
                     target_data[f"OrderYP{prOrderIndex}ID3"] = {
@@ -697,8 +934,8 @@ class MainWindow(QMainWindow):
                     
                 self.update_list()
             except Exception as e:
-                # print(e)
-                pass
+                self.report_error("Parts order", "Could not add the order.", e)
+
     def show_amis_order_dialog(self):
         """Show Amis order dialog"""
         target_data = self.files_data.get(self.savefilename)
@@ -748,8 +985,9 @@ class MainWindow(QMainWindow):
                              "value": Transform(Vector3(tx, ty, tz), Vector4(0.027, -0.266, 0.016, 0.963), Vector3(1.0, 1.0, 1.0), 'ITEM'),
                              "type": "TRANSFORM"
                         }
-                    except ValueError:
-                         pass
+                    except ValueError as e:
+                         self.report_error("Amis order", "Delivery coordinates must be numbers; "
+                                           "the order was added without a delivery point.", e)
                 else:
                     # Time-based Delivery
                     target_data[f"OrderAMIS{prOrderIndex}ID2"] = {
@@ -759,8 +997,7 @@ class MainWindow(QMainWindow):
                     
                 self.update_list()
             except Exception as e:
-                # print(e)
-                pass
+                self.report_error("Amis order", "Could not add the order.", e)
 
     def show_teleport_dialog(self):
         """Show teleport dialog"""
@@ -826,8 +1063,7 @@ class MainWindow(QMainWindow):
                 self.open_complex_editor(key, val_type, data)
                 
         except Exception as e:
-            # print(f"Error editing value: {e}")
-            pass
+            self.report_error("Edit value", "Could not edit this value.", e)
 
     def open_complex_editor(self, key, val_type, data):
         """Open editor for complex types"""
@@ -893,7 +1129,9 @@ class MainWindow(QMainWindow):
                 self.entries_table.setItem(row, 0, QTableWidgetItem(display_value))
                 
                 # Set Key (Col 1)
-                key_text = f"{key} ({val_type})"
+                from ui import names
+                param = names.param_of(key, group_info.get("key"))
+                key_text = f"{key} - {param} ({val_type})" if param else f"{key} ({val_type})"
                 key_item = QTableWidgetItem(key_text)
                 key_item.setFlags(key_item.flags() ^ Qt.ItemIsEditable)
                 # Store the raw key in UserRole for easy retrieval
@@ -901,12 +1139,38 @@ class MainWindow(QMainWindow):
                 self.entries_table.setItem(row, 1, key_item)
 
         except Exception as e:
-            # print(f"An unexpected error occurred: {e}")
-            pass
+            # runs on every click in the list: status bar + console, no pop-up
+            import traceback
+            traceback.print_exc()
+            self.statusBar().showMessage(f"Could not show this entry: {type(e).__name__}: {e}", 15000)
 
     def translate_vin(self, key):
-        # Use centralized DataGroup translation
-        return self.data_group.translate_vin(key)
+        # One name base for every window (ui/names.py); Display Raw Names is applied there
+        from ui import names
+        return names.display_name(key)
+
+    def _set_raw_names(self, on):
+        """Options > Display Raw Names: every window shows keys instead of names."""
+        from ui import names
+        names.set_raw(on)
+        self.update_list()
+
+    def _option_action(self, menu, text, setting, default, tip, on_change=None):
+        """A checkable Options entry stored in mwe.ini as "1"/"0"."""
+        cfg = self.data_group.config_manager
+        act = QAction(text, self)
+        act.setCheckable(True)
+        act.setChecked(cfg.get_setting(setting, "1" if default else "0") != "0")
+        act.setStatusTip(tip)
+        act.setToolTip(tip)
+
+        def changed(on):
+            cfg.set_setting(setting, "1" if on else "0")
+            if on_change:
+                on_change(on)
+        act.toggled.connect(changed)
+        menu.addAction(act)
+        return act
 
     def show_time_dialog(self):
         #print(self.loaded_file_types)
@@ -1053,3 +1317,5 @@ class MainWindow(QMainWindow):
         if hasattr(self, 'dark_theme_action') and hasattr(self, 'light_theme_action'):
             self.dark_theme_action.setChecked(theme_name == "Dark")
             self.light_theme_action.setChecked(theme_name == "Light")
+        if getattr(self, "plugin_manager", None):
+            self.plugin_manager.theme_changed(theme_name)

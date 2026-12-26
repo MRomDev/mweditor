@@ -23,16 +23,18 @@ class DataGroup:
         # Load values from config
         self.group_prefix_list = self.config_manager.get_prefixes()
         self.group_sufix_list = self.config_manager.get_suffixes()
+        # Names from mwe.ini (section Localization) EXTEND the built-in name base; before,
+        # one entry there replaced all built-in names.
         self.localization_map = self.config_manager.localization
-        
-        if not self.localization_map:
-            self.localization_map = self.default_localization
-            
+        from ui import names
+        names.set_overrides(self.localization_map)
+
         self.map_settings = self.config_manager.map_settings
 
     def translate_vin(self, key):
-        """Translates VIN or key using loaded localization"""
-        return translate_vin(key, self.localization_map)
+        """Display name of a save key (one name base: ui/names.py)"""
+        from ui import names
+        return names.display_name(key)
 
     def process_vin_data(self, key):
         return process_vin_data(key)

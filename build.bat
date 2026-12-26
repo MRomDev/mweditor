@@ -1,7 +1,8 @@
 @echo off
+rem Builds dist\mweditor.exe; every build gets the next build number (see build.py)
 echo Building My Winter Editor...
-pip install pyinstaller
-rd /s /q build dist
-python -m PyInstaller --onefile --noconsole --add-data "map_mwc.png;." --name "mweditor" mweditor.py
-echo Build Complete! Check dist/mweditor.exe
+set PY=python
+if exist .venv\Scripts\python.exe set PY=.venv\Scripts\python.exe
+%PY% -m pip install --quiet pyinstaller
+%PY% build.py
 pause

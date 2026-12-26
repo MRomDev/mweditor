@@ -1,9 +1,47 @@
+"""Rivett Report - Tuning tab.
+
+The limits are taken from the game's own engine logic (PlayMaker FSMs of My Winter Car):
+CORRIS/Simulation/Engine (Valves, Combustion, Fuel/Mixture), the parts' Data FSMs (save keys),
+REPAIRSHOP/Jobs (what Fleetari sets) and INSPECTION/Functions/InspectionStandard.
+"""
 from PyQt5.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QLabel, QScrollArea, 
+    QWidget, QHBoxLayout, QLabel, QScrollArea,
     QPushButton, QGridLayout, QInputDialog
 )
 from PyQt5.QtCore import Qt
 from es2reader import Vector3
+
+# Valves FSM: every clearance is compared with 5.0, the tolerance comes from the camshaft.
+VALVE_TARGET = 5.0
+CAMSHAFTS = (                       # save key prefix, ValveTolerance, name
+    ("camtunea", 1.75, "racing camshaft A"),
+    ("camtuneb", 1.25, "racing camshaft B"),
+    ("camtunec", 1.00, "racing camshaft C"),
+    ("camtuned", 0.75, "racing camshaft D"),
+    ("vin115", 2.00, "stock camshaft"),
+)
+# Combustion FSM: power x angle/15; below 5 retarded (x0.3), above 15 advanced (x0.75 + wear).
+SPARK_MIN, SPARK_MAX, SPARK_GOOD = 5.0, 15.0, 14.5
+# Repair shop settings (REPAIRSHOP/Jobs EngineAdjust / EngineTune).
+SHOP = {"afr": (14.9, 14.2), "spark": (14.75, 14.96), "valves": ((5.75, 6.75), (5.0, 5.0))}
+CARB_GOOD = (14.0, 15.0)
+# Fan belt (alternator SettingRotation): wear = |setting - 1| / 200; above 6 the belt comes off.
+BELT_IDEAL, BELT_GOOD, BELT_LOOSE = 1.0, 0.1, 6.0
+# Inspection: |tie rod setting| <= 0.1 for each front wheel.
+ALIGN_MAX = 0.1
+
+GOOD, WARN, BAD, NONE = "good", "warn", "bad", "none"
+STYLE = {
+    GOOD: "background-color: green; color: white; padding: 2px;",
+    WARN: "background-color: #c77c00; color: white; padding: 2px;",
+    BAD: "background-color: red; color: white; padding: 2px;",
+    NONE: "background-color: gray; color: white; padding: 2px;",
+}
+
+# Order of the valves in VIN1110VLV: the rockers go exhaust, intake, exhaust, intake...
+# (Rocker1Exh, Rocker2In, ... and the repair shop writes them in that order).
+VALVE_KEYS = [(f"Cylinder {i // 2 + 1} {'exhaust' if i % 2 == 0 else 'intake'}", f"valve{i}")
+              for i in range(8)]
 
 
 class TuningTab(QWidget):
@@ -12,25 +50,15 @@ class TuningTab(QWidget):
     def __init__(self, data, parent=None):
         super().__init__(parent)
         self.data = data
-        # Tuning ranges (min, max) for "Good" status
-        self.tuning_ranges = {
-            "sparktiming": (14.5, 14.9),
-            "airfuelratio": (14.5, 15.1),
-            "timingalignment": (0.0, 0.0), # Close to 0 is good
-            "fanbeltt": (1.0, 1.0), # Assuming some range, adjust as needed
-            # Valves
-            "intake1": (5.65, 5.85), "exhaust1": (6.65, 6.85),
-            "intake2": (5.65, 5.85), "exhaust2": (6.65, 6.85),
-            "intake3": (5.65, 5.85), "exhaust3": (6.65, 6.85),
-            "intake4": (5.65, 5.85), "exhaust4": (6.65, 6.85),
-        }
-        
+        self.status_labels = {}
+        self.value_buttons = {}
+        self.names = {}
         self.init_ui()
 
+    # ---------------------------------------------------------------- UI
     def init_ui(self):
         main_layout = QHBoxLayout()
 
-        # Left side - Tuning list
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll_content = QWidget()
@@ -38,359 +66,338 @@ class TuningTab(QWidget):
         self.grid_layout.setAlignment(Qt.AlignTop)
         self.grid_layout.setVerticalSpacing(0)
         self.grid_layout.setHorizontalSpacing(10)
-
         self.populate_list()
-
         scroll.setWidget(scroll_content)
         main_layout.addWidget(scroll, 2)
 
-        # Right side - Info
-        right_layout = QVBoxLayout()
-        # Calculate averages for description
-        spark_avg = sum(self.tuning_ranges["sparktiming"]) / 2
-        afr_avg = sum(self.tuning_ranges["airfuelratio"]) / 2
-        intake_avg = sum(self.tuning_ranges["intake1"]) / 2
-        exhaust_avg = sum(self.tuning_ranges["exhaust1"]) / 2
-
-        info_label = QLabel(
-            "Click on a value to edit it.\n\n"
-            "Tuning recommendations (Target Values):\n"
-            f"- Air/Fuel Ratio: {afr_avg:.2f}\n"
-            f"- Distributor Spark: {spark_avg:.2f}\n"
-            f"- Intake Valves: {intake_avg:.2f}\n"
-            f"- Exhaust Valves: {exhaust_avg:.2f}\n"
-            "- Target values are calculated as the average of the 'Good' range.\n"
-        )
+        info_scroll = QScrollArea()
+        info_scroll.setWidgetResizable(True)
+        info_label = QLabel(self.info_text())
         info_label.setWordWrap(True)
         info_label.setAlignment(Qt.AlignTop)
-        right_layout.addWidget(info_label)
-        
-        main_layout.addLayout(right_layout, 1)
+        info_label.setTextFormat(Qt.RichText)
+        info_label.setMargin(6)
+        info_scroll.setWidget(info_label)
+        main_layout.addWidget(info_scroll, 1)
 
         self.setLayout(main_layout)
 
+    def info_text(self):
+        tol, cam = self.valve_tolerance()
+        cam_line = (f"Installed: <b>{cam}</b>, tolerance &plusmn;{tol:.2f} "
+                    f"(good: {VALVE_TARGET - tol:.2f} - {VALVE_TARGET + tol:.2f})."
+                    if cam else "No camshaft installed (stock tolerance is &plusmn;2.00).")
+        adj, tune = SHOP["valves"]
+        return (
+            "Click a value to edit it. Limits are taken from the game's engine logic.<br><br>"
+            f"<b>Valves</b>: every clearance targets <b>{VALVE_TARGET:.2f}</b>. The tolerance "
+            "depends on the camshaft: stock &plusmn;2.00, racing A &plusmn;1.75, B &plusmn;1.25, "
+            f"C &plusmn;1.00, D &plusmn;0.75. {cam_line} Inside the tolerance there is no effect "
+            "at all. Smaller = <i>loose</i>: spitting and backfires. Bigger = <i>tight</i>: valve "
+            f"knock, camshaft wear, more friction. Fleetari sets {adj[0]:.2f}/{adj[1]:.2f} "
+            f"(engine adjust) or {tune[0]:.2f}/{tune[1]:.2f} (tune-up).<br><br>"
+            f"<b>Distributor (spark timing)</b>: power is multiplied by angle/15, so "
+            f"<b>{SPARK_MAX:.1f}</b> is the best. Above {SPARK_MAX:.0f}: advanced, pinging and "
+            f"piston wear. Below {SPARK_MIN:.0f}: retarded, only 30% power. Fleetari sets "
+            f"{SHOP['spark'][0]} / {SHOP['spark'][1]}. A loose distributor (bolt tightness "
+            "below 8) slowly drifts. Turbo boost retard is added to the angle.<br><br>"
+            "<b>Carburettor</b>: the save keeps the carb <i>setting</i>, not the AFR. The game "
+            "turns it into the AFR with the throttle, engine temperature and choke. On the AFR "
+            "gauge: above 16.3 lean (knock, piston wear, heat), below 14.05 rich (more power and "
+            "fuel; fails the emissions check of the inspection). Fleetari sets "
+            f"{SHOP['afr'][0]} (adjust) or {SHOP['afr'][1]} (tune-up).<br><br>"
+            "<b>Cam timing</b> (crank angle - cam angle): must be <b>0</b> (&plusmn;1). "
+            "+5 = spitting, -5 = backfires, anything else bends the valves (engine damage). "
+            "The pulleys turn in 5&deg; steps.<br><br>"
+            f"<b>Fan belt</b> (alternator setting): <b>{BELT_IDEAL:.1f}</b> is ideal. The further "
+            "from 1.0, the faster the belt wears; a loose belt squeals. Above "
+            f"{BELT_LOOSE:.0f} the belt is off / can be taken off.<br><br>"
+            f"<b>Wheel alignment</b> (tie rods): the inspection passes when each front wheel is "
+            f"within &plusmn;{ALIGN_MAX}. Best is 0.<br><br>"
+            "<b>Damage vectors</b>: 0, 0, 0 = no bent axle / wheel."
+        )
+
     def populate_list(self):
-        # Potential tuning keys (based on MSC knowledge and common save keys)
-        # You may need to verify actual keys in your save file
-        tuning_keys = [
-            ("Distributor Spark", "sparktiming"),
-            ("Intake cylinder 1", "intake1"),
-            ("Exhaust cylinder 1", "exhaust1"),
-            ("Intake cylinder 2", "intake2"),
-            ("Exhaust cylinder 2", "exhaust2"),
-            ("Intake cylinder 3", "intake3"),
-            ("Exhaust cylinder 3", "exhaust3"),
-            ("Intake cylinder 4", "intake4"),
-            ("Exhaust cylinder 4", "exhaust4"),
-            ("Air/Fuel Ratio", "airfuelratio"),
-            ("Timing alignment", "timingalignment"),
-            ("Fanbelt tension", "fanbeltt"),
+        tuning_keys = [("Distributor spark timing", "sparktiming")] + VALVE_KEYS + [
+            ("Carburettor mixture setting", "airfuelratio"),
+            ("Cam timing (crank - cam)", "timingalignment"),
+            ("Fan belt tension", "fanbeltt"),
             ("Front left wheel alignment", "front_left_alignment"),
             ("Front right wheel alignment", "front_right_alignment"),
             ("Rear axle damage vector", "wheelaxledamagevector"),
             ("Front left wheel damage vector", "wheelfldamagevector"),
             ("Front right wheel damage vector", "wheelfrdamagevector"),
         ]
-
-        # Tuning ranges (min, max) for "Good" status
-        self.tuning_ranges = {
-            "sparktiming": (14.5, 14.9),
-            "airfuelratio": (14.5, 15.1),
-            "timingalignment": (0.0, 0.1), # Close to 0 is good
-            "fanbeltt": (1.0, 1.0), # Assuming some range, adjust as needed
-            # Valves
-            "intake1": (5.65, 5.85), "exhaust1": (6.65, 6.85),
-            "intake2": (5.65, 5.85), "exhaust2": (6.65, 6.85),
-            "intake3": (5.65, 5.85), "exhaust3": (6.65, 6.85),
-            "intake4": (5.65, 5.85), "exhaust4": (6.65, 6.85),
-        }
-        
-        # Add CAMTUNE items found in typical saves
-        #tuning_keys.extend([
-        #    ("Camshaft Tune A", "CAMTUNEa0"),
-        #    ("Camshaft Tune B", "CAMTUNEb0"),
-        #    ("Camshaft Tune C", "CAMTUNEc0"),
-        #    ("Camshaft Tune D", "CAMTUNEd0"),
-        #])
-
         for row, (name, key) in enumerate(tuning_keys):
             self.add_tuning_item(row, name, key)
 
     def add_tuning_item(self, row, name, key):
-        if not hasattr(self, "status_labels"):
-            self.status_labels = {}
-        if not hasattr(self, "value_buttons"):
-            self.value_buttons = {}
-
-        # Name
+        self.names[key] = name
         self.grid_layout.addWidget(QLabel(name), row, 0)
-        
-        # Status Label
+
         status_lbl = QLabel()
         status_lbl.setAlignment(Qt.AlignCenter)
         self.grid_layout.addWidget(status_lbl, row, 1)
         self.status_labels[key] = status_lbl
 
-        # Value Button (Editable)
-        current_val = self.get_value(key)
-        if isinstance(current_val, Vector3):
-            btn_text = f"({round(current_val.x, 3)}, {round(current_val.y, 3)}, {round(current_val.z, 3)})"
-        else:
-            btn_text = str(round(float(current_val), 3))
-            
-        val_btn = QPushButton(btn_text)
+        val_btn = QPushButton()
         val_btn.setStyleSheet("text-align: left; padding: 2px;")
         val_btn.clicked.connect(lambda: self.edit_value(key, val_btn, status_lbl))
         self.grid_layout.addWidget(val_btn, row, 2)
         self.value_buttons[key] = val_btn
-        
-        # Set initial status
+
+        current_val = self.get_value(key)
+        val_btn.setText(self.format_value(current_val))
+        val_btn.setEnabled(current_val is not None)
+        if current_val is None:
+            val_btn.setToolTip("The part is not installed in this save.")
         self.update_status(key, current_val, status_lbl)
 
-    def update_status(self, key, value, label):
+    @staticmethod
+    def format_value(value):
+        if value is None:
+            return "-"
         if isinstance(value, Vector3):
-            is_good = (value.x == 0.0 and value.y == 0.0 and value.z == 0.0)
-            if is_good:
-                label.setText("Good")
-                label.setStyleSheet("background-color: green; color: white; padding: 2px;")
-            else:
-                label.setText("Bad")
-                label.setStyleSheet("background-color: red; color: white; padding: 2px;")
-            return
-
-        if key in ["front_left_alignment", "front_right_alignment"]:
-            left_val = self.get_alignment(0)
-            right_val = self.get_alignment(1)
-            is_good = (abs(left_val) < 0.001 and abs(right_val) < 0.001) or (abs(left_val + right_val) < 0.001)
-            if is_good:
-                label.setText("Good")
-                label.setStyleSheet("background-color: green; color: white; padding: 2px;")
-            else:
-                label.setText("Bad")
-                label.setStyleSheet("background-color: red; color: white; padding: 2px;")
-            return
-
+            return f"({round(value.x, 3)}, {round(value.y, 3)}, {round(value.z, 3)})"
         try:
-            val = float(value)
-            is_good = False
-            if key in self.tuning_ranges:
-                min_v, max_v = self.tuning_ranges[key]
-                if min_v <= val <= max_v:
-                    is_good = True
-            
-            if is_good:
-                label.setText("Good")
-                label.setStyleSheet("background-color: green; color: white; padding: 2px;")
-            else:
-                label.setText("Bad")
-                label.setStyleSheet("background-color: red; color: white; padding: 2px;")
-        except:
-            label.setText("Unknown")
-            label.setStyleSheet("background-color: gray; color: white;")
-    def get_sparktiming(self):
-        distributors = [key[:-3] for key in self.data.keys() if key.lower().endswith("aid") and key.lower().startswith("vin131")]
-        for key in distributors:
-            if f"{key}AID" in self.data and int(self.data[f"{key}AID"]["value"]) > 0:
-                # print(self.data[f"{key}DT1"]["value"])
-                return self.data[f"{key}DT1"]["value"]
-        return 0
-    def get_cam(self, num):
-        val = self.data[f"VIN1110VLV"]["value"][num]
+            return str(round(float(value), 3))
+        except (TypeError, ValueError):
+            return str(value)
+
+    # ------------------------------------------------------------ status
+    def evaluate(self, key, value):
+        """(text, level, tooltip) for a value, by the game's rules."""
+        if value is None:
+            return "No part", NONE, "The part is not installed in this save."
+        if isinstance(value, Vector3):
+            ok = value.x == 0.0 and value.y == 0.0 and value.z == 0.0
+            return ("Good", GOOD, "") if ok else ("Bent", BAD, "Not zero: the axle / wheel is damaged.")
+        try:
+            v = float(value)
+        except (TypeError, ValueError):
+            return "Unknown", NONE, ""
+
+        if key.startswith("valve"):
+            tol, cam = self.valve_tolerance()
+            lo, hi = VALVE_TARGET - tol, VALVE_TARGET + tol
+            tip = f"Good: {lo:.2f} - {hi:.2f} ({cam or 'stock camshaft'})"
+            if v < lo:
+                return "Loose", BAD, tip + ". Too loose: spitting / backfires."
+            if v > hi:
+                return "Tight", BAD, tip + ". Too tight: valve knock, camshaft wear."
+            return "Good", GOOD, tip
+        if key == "sparktiming":
+            tip = f"Best {SPARK_MAX:.1f}; power x angle/15."
+            if v < SPARK_MIN:
+                return "Retarded", BAD, tip + f" Below {SPARK_MIN:.0f}: only 30% power."
+            if v > SPARK_MAX:
+                return "Advanced", BAD, tip + f" Above {SPARK_MAX:.0f}: pinging, piston wear."
+            if v < SPARK_GOOD:
+                return "Low power", WARN, tip + f" Now {v / SPARK_MAX:.0%} power."
+            return "Good", GOOD, tip
+        if key == "airfuelratio":
+            lo, hi = CARB_GOOD
+            tip = (f"Fleetari sets {SHOP['afr'][0]} (adjust) / {SHOP['afr'][1]} (tune-up). "
+                   "The real AFR also depends on throttle, temperature and choke.")
+            if lo <= v <= hi:
+                return "Good", GOOD, tip
+            return ("Rich?" if v < lo else "Lean?"), WARN, tip
+        if key == "timingalignment":
+            if abs(v) <= 1.0:
+                return "Good", GOOD, "Crank and cam are aligned."
+            if abs(v - 5.0) <= 1.0:
+                return "Spits", BAD, "One step (+5) off: the engine spits."
+            if abs(v + 5.0) <= 1.0:
+                return "Backfires", BAD, "One step (-5) off: the engine backfires."
+            return "Damage", BAD, "Off by more than one step: the valves hit the pistons."
+        if key == "fanbeltt":
+            tip = f"Ideal {BELT_IDEAL:.1f}; the belt wears faster the further from it."
+            if v > BELT_LOOSE:
+                return "Off", BAD, tip + f" Above {BELT_LOOSE:.0f} the belt is loose / off."
+            if abs(v - BELT_IDEAL) <= BELT_GOOD:
+                return "Good", GOOD, tip
+            return ("Loose" if v > BELT_IDEAL else "Tight"), WARN, tip
+        if key in ("front_left_alignment", "front_right_alignment"):
+            tip = f"Inspection passes within +-{ALIGN_MAX}."
+            return ("Good", GOOD, tip) if abs(v) <= ALIGN_MAX else ("Bad", BAD, tip)
+        return "Unknown", NONE, ""
+
+    def update_status(self, key, value, label):
+        text, level, tip = self.evaluate(key, value)
+        label.setText(text)
+        label.setStyleSheet(STYLE[level])
+        label.setToolTip(tip)
+
+    # ------------------------------------------------------------ helpers
+    def _installed(self, prefix):
+        """Save key bases (without the 3-letter suffix) of installed parts with this prefix."""
+        out = []
+        for key in self.data.keys():
+            low = key.lower()
+            if low.endswith("aid") and low.startswith(prefix):
+                try:
+                    if int(self.data[key]["value"]) > 0:
+                        out.append(key[:-3])
+                except (TypeError, ValueError, KeyError):
+                    pass
+        return out
+
+    def valve_tolerance(self):
+        """(tolerance, camshaft name) of the installed camshaft; (2.0, None) if none."""
+        for prefix, tol, name in CAMSHAFTS:
+            if self._installed(prefix):
+                return tol, name
+        return 2.0, None
+
+    @staticmethod
+    def _float(val):
         if isinstance(val, (int, float)):
             return float(val)
-        val_str = str(val).replace("float(", "").replace(")", "")
         try:
-            return float(val_str)
+            return float(str(val).replace("float(", "").replace(")", ""))
         except ValueError:
             return 0.0
-    def get_airfuelratio(self):
-        carbs = [key[:-3] for key in self.data.keys() if key.lower().endswith("aid") and (key.lower().startswith("vin113") or key.lower().startswith("carb2brl"))]
-        for key in carbs:
-            if f"{key}AID" in self.data and int(self.data[f"{key}AID"]["value"]) > 0:
-                # print(self.data[f"{key}DT1"]["value"])
+
+    # ------------------------------------------------------------ getters
+    def get_sparktiming(self):
+        for key in self._installed("vin131"):
+            if f"{key}DT1" in self.data:
                 return self.data[f"{key}DT1"]["value"]
-        carbs4b = [key[:-3] for key in self.data.keys() if key.lower().endswith("aid") and key.lower().startswith("carb4brl")]
-        for key in carbs4b:
-            if f"{key}AID" in self.data and int(self.data[f"{key}AID"]["value"]) > 0:
-                # print((self.data[f"{key}DT1"]["value"] + self.data[f"{key}DT2"]["value"] + self.data[f"{key}DT3"]["value"] + self.data[f"{key}DT4"]["value"]) / 4)
-                return (self.data[f"{key}DT1"]["value"] + self.data[f"{key}DT2"]["value"] + self.data[f"{key}DT3"]["value"] + self.data[f"{key}DT4"]["value"]) / 4
-        return 0
+        return None
+
+    def get_cam(self, num):
+        vlv = self.data.get("VIN1110VLV")
+        if not vlv or num >= len(vlv["value"]):
+            return None
+        return self._float(vlv["value"][num])
+
+    def get_airfuelratio(self):
+        for key in self._installed("vin113") + self._installed("carb2brl"):
+            if f"{key}DT1" in self.data:
+                return self.data[f"{key}DT1"]["value"]
+        for key in self._installed("carb4brl"):
+            vals = [self.data[f"{key}DT{i}"]["value"] for i in range(1, 5) if f"{key}DT{i}" in self.data]
+            if vals:
+                return sum(vals) / len(vals)
+        return None
+
     def get_timingalignment(self):
-        timingcam = self.data["TimingCam"]["value"]
-        timingcrank = self.data["TimingCrank"]["value"]
-        return abs(timingcam - timingcrank)
+        """Crank angle - cam angle, in -180..180 (the game's AngleTiming)."""
+        if "TimingCam" not in self.data or "TimingCrank" not in self.data:
+            return None
+        diff = float(self.data["TimingCrank"]["value"]) - float(self.data["TimingCam"]["value"])
+        return (diff + 180.0) % 360.0 - 180.0
+
     def get_fanbeltt(self):
-        alternators = [key[:-3] for key in self.data.keys() if key.lower().endswith("aid") and (key.lower().startswith("vin133") or key.lower().startswith("alternator0"))]
-        for key in alternators:
-            if f"{key}AID" in self.data and int(self.data[f"{key}AID"]["value"]) > 0:
-                # print(self.data[f"{key}DAT"]["value"])
+        for key in self._installed("vin133") + self._installed("alternator0"):
+            if f"{key}DAT" in self.data:
                 return self.data[f"{key}DAT"]["value"]
-        return 0
-    def get_value(self, key):
-        if key == "sparktiming":
-            return self.get_sparktiming()
-        elif key == "intake1":
-            return self.get_cam(0)
-        elif key == "exhaust1":
-            return self.get_cam(1)
-        elif key == "intake2":
-            return self.get_cam(2)
-        elif key == "exhaust2":
-            return self.get_cam(3)
-        elif key == "intake3":
-            return self.get_cam(4)
-        elif key == "exhaust3":
-            return self.get_cam(5)
-        elif key == "intake4":
-            return self.get_cam(6)
-        elif key == "exhaust4":
-            return self.get_cam(7)
-        elif key == "airfuelratio":
-            return self.get_airfuelratio()
-        elif key == "timingalignment":
-            return self.get_timingalignment()
-        elif key == "fanbeltt":
-            return self.get_fanbeltt()
-        elif key == "front_left_alignment":
-            return self.get_alignment(0)
-        elif key == "front_right_alignment":
-            return self.get_alignment(1)
-        elif key == "wheelaxledamagevector":
-            return self.get_vector_value(0)
-        elif key == "wheelfldamagevector":
-            return self.get_vector_value(1)
-        elif key == "wheelfrdamagevector":
-            return self.get_vector_value(2)
-        return 0
-    def set_value(self, key, value):
-        if key == "sparktiming":
-            self.set_sparktiming(value)
-        elif key == "intake1":
-            self.set_cam(0, value)
-        elif key == "exhaust1":
-            self.set_cam(1, value)
-        elif key == "intake2":
-            self.set_cam(2, value)
-        elif key == "exhaust2":
-            self.set_cam(3, value)
-        elif key == "intake3":
-            self.set_cam(4, value)
-        elif key == "exhaust3":
-            self.set_cam(5, value)
-        elif key == "intake4":
-            self.set_cam(6, value)
-        elif key == "exhaust4":
-            self.set_cam(7, value)
-        elif key == "airfuelratio":
-            self.set_airfuelratio(value)
-        elif key == "timingalignment":
-            self.set_timingalignment(value)
-        elif key == "fanbeltt":
-            self.set_fanbeltt(value)
-        elif key == "front_left_alignment":
-            self.set_alignment(0, value)
-        elif key == "front_right_alignment":
-            self.set_alignment(1, value)
-        elif key == "wheelaxledamagevector":
-            self.set_vector_value(0, value)
-        elif key == "wheelfldamagevector":
-            self.set_vector_value(1, value)
-        elif key == "wheelfrdamagevector":
-            self.set_vector_value(2, value)
-    def set_sparktiming(self, value):
-        distributors = [key[:-3] for key in self.data.keys() if key.lower().endswith("aid") and key.lower().startswith("vin131")]
-        for key in distributors:
-            if f"{key}AID" in self.data and int(self.data[f"{key}AID"]["value"]) > 0:
-                self.data[f"{key}DT1"]["value"] = value
-    def set_cam(self, num, value):
-        self.data["VIN1110VLV"]["value"][num] = f"float({value})"
-    def set_airfuelratio(self, value):
-        carbs = [key[:-3] for key in self.data.keys() if key.lower().endswith("aid") and (key.lower().startswith("vin113") or key.lower().startswith("carb2brl"))]
-        for key in carbs:
-            if f"{key}AID" in self.data and int(self.data[f"{key}AID"]["value"]) > 0:
-                self.data[f"{key}DT1"]["value"] = value
-        carbs4b = [key[:-3] for key in self.data.keys() if key.lower().endswith("aid") and key.lower().startswith("carb4brl")]
-        for key in carbs4b:
-            if f"{key}AID" in self.data and int(self.data[f"{key}AID"]["value"]) > 0:
-                self.data[f"{key}DT1"]["value"] = value
-                self.data[f"{key}DT2"]["value"] = value
-                self.data[f"{key}DT3"]["value"] = value
-                self.data[f"{key}DT4"]["value"] = value
-    def set_timingalignment(self, value):
-        self.data["TimingCam"]["value"] = value
-        self.data["TimingCrank"]["value"] = 0
-    def set_fanbeltt(self, value):
-        alternators = [key[:-3] for key in self.data.keys() if key.lower().endswith("aid") and (key.lower().startswith("vin133") or key.lower().startswith("alternator0"))]
-        for key in alternators:
-            if f"{key}AID" in self.data and int(self.data[f"{key}AID"]["value"]) > 0:
-                self.data[f"{key}DAT"]["value"] = value
+        return None
 
     def get_alignment(self, num):
-        # TODO: Implement wheel alignment retrieval (num: 0 for left, 1 for right)
-        # Should return a float value.
-        steering_rack = [key[:-3] for key in self.data.keys() if key.lower().endswith("aid") and (key.lower().startswith("vin209"))]
-        for key in steering_rack:
-            if f"{key}AID" in self.data and int(self.data[f"{key}AID"]["value"]) > 0:
-                if num == 0:
-                    return self.data[f"{key}TLS"]["value"]
-                else:
-                    return self.data[f"{key}TRS"]["value"]
-        return 0.0
-
-    def set_alignment(self, num, value):
-        # TODO: Implement wheel alignment saving (num: 0 for left, 1 for right; value: float)
-        steering_rack = [key[:-3] for key in self.data.keys() if key.lower().endswith("aid") and (key.lower().startswith("vin209"))]
-        for key in steering_rack:
-            if f"{key}AID" in self.data and int(self.data[f"{key}AID"]["value"]) > 0:
-                if num == 0:
-                    self.data[f"{key}TLS"]["value"] = value
-                else:
-                    self.data[f"{key}TRS"]["value"] = value
+        suffix = "TLS" if num == 0 else "TRS"
+        for key in self._installed("vin209"):
+            if f"{key}{suffix}" in self.data:
+                return self.data[f"{key}{suffix}"]["value"]
+        return None
 
     def get_vector_value(self, num):
-        if num == 0:
-            return self.data["WheelAxleDamageVector"]["value"]
-        elif num == 1:
-            return self.data["WheelFLDamageVector"]["value"]
-        elif num == 2:
-            return self.data["WheelFRDamageVector"]["value"]
-        return Vector3(0.0, 0.0, 0.0)
+        name = ("WheelAxleDamageVector", "WheelFLDamageVector", "WheelFRDamageVector")[num]
+        return self.data[name]["value"] if name in self.data else None
+
+    def get_value(self, key):
+        if key.startswith("valve"):
+            return self.get_cam(int(key[5:]))
+        getters = {
+            "sparktiming": self.get_sparktiming,
+            "airfuelratio": self.get_airfuelratio,
+            "timingalignment": self.get_timingalignment,
+            "fanbeltt": self.get_fanbeltt,
+            "front_left_alignment": lambda: self.get_alignment(0),
+            "front_right_alignment": lambda: self.get_alignment(1),
+            "wheelaxledamagevector": lambda: self.get_vector_value(0),
+            "wheelfldamagevector": lambda: self.get_vector_value(1),
+            "wheelfrdamagevector": lambda: self.get_vector_value(2),
+        }
+        return getters[key]() if key in getters else None
+
+    # ------------------------------------------------------------ setters
+    def set_value(self, key, value):
+        if key.startswith("valve"):
+            self.set_cam(int(key[5:]), value)
+            return
+        setters = {
+            "sparktiming": self.set_sparktiming,
+            "airfuelratio": self.set_airfuelratio,
+            "timingalignment": self.set_timingalignment,
+            "fanbeltt": self.set_fanbeltt,
+            "front_left_alignment": lambda v: self.set_alignment(0, v),
+            "front_right_alignment": lambda v: self.set_alignment(1, v),
+            "wheelaxledamagevector": lambda v: self.set_vector_value(0, v),
+            "wheelfldamagevector": lambda v: self.set_vector_value(1, v),
+            "wheelfrdamagevector": lambda v: self.set_vector_value(2, v),
+        }
+        if key in setters:
+            setters[key](value)
+
+    def set_sparktiming(self, value):
+        for key in self._installed("vin131"):
+            if f"{key}DT1" in self.data:
+                self.data[f"{key}DT1"]["value"] = value
+
+    def set_cam(self, num, value):
+        self.data["VIN1110VLV"]["value"][num] = f"float({value})"
+
+    def set_airfuelratio(self, value):
+        for key in self._installed("vin113") + self._installed("carb2brl"):
+            if f"{key}DT1" in self.data:
+                self.data[f"{key}DT1"]["value"] = value
+        for key in self._installed("carb4brl"):
+            for i in range(1, 5):
+                if f"{key}DT{i}" in self.data:
+                    self.data[f"{key}DT{i}"]["value"] = value
+
+    def set_timingalignment(self, value):
+        """Keep the cam where it is and turn the crank so that crank - cam = value."""
+        cam = float(self.data["TimingCam"]["value"])
+        self.data["TimingCrank"]["value"] = (cam + value) % 360.0
+
+    def set_fanbeltt(self, value):
+        for key in self._installed("vin133") + self._installed("alternator0"):
+            if f"{key}DAT" in self.data:
+                self.data[f"{key}DAT"]["value"] = value
+
+    def set_alignment(self, num, value):
+        suffix = "TLS" if num == 0 else "TRS"
+        for key in self._installed("vin209"):
+            if f"{key}{suffix}" in self.data:
+                self.data[f"{key}{suffix}"]["value"] = value
 
     def set_vector_value(self, num, vec3):
-        if num == 0:
-            self.data["WheelAxleDamageVector"]["value"] = vec3
-        elif num == 1:
-            self.data["WheelFLDamageVector"]["value"] = vec3
-        elif num == 2:
-            self.data["WheelFRDamageVector"]["value"] = vec3
+        name = ("WheelAxleDamageVector", "WheelFLDamageVector", "WheelFRDamageVector")[num]
+        if name in self.data:
+            self.data[name]["value"] = vec3
 
+    # ------------------------------------------------------------ editing
     def edit_value(self, key, button, status_label):
         current_val = self.get_value(key)
-        
+        if current_val is None:
+            return
+
         if isinstance(current_val, Vector3):
             from ui.dialogs.edit_vector_dialog import EditVectorDialog
             dialog = EditVectorDialog(current_val, self)
             if dialog.exec_():
                 new_vec = dialog.get_data()
                 self.set_value(key, new_vec)
-                button.setText(f"({round(new_vec.x, 3)}, {round(new_vec.y, 3)}, {round(new_vec.z, 3)})")
+                button.setText(self.format_value(new_vec))
                 self.update_status(key, new_vec, status_label)
             return
 
-        if key in ["front_left_alignment", "front_right_alignment"]:
-            idx = 0 if key == "front_left_alignment" else 1
-            current_val = self.get_alignment(idx)
-            new_val, ok = QInputDialog.getDouble(self, "Edit Value", f"Enter new value for {key}:", float(current_val), -10000, 10000, 3)
-            if ok:
-                self.set_alignment(idx, new_val)
-                button.setText(str(round(new_val, 3)))
-                for k in ["front_left_alignment", "front_right_alignment"]:
-                    if k in self.status_labels:
-                        self.update_status(k, self.get_value(k), self.status_labels[k])
-            return
-
-        new_val, ok = QInputDialog.getDouble(self, "Edit Value", f"Enter new value for {key}:", float(current_val), -10000, 10000, 3)
+        new_val, ok = QInputDialog.getDouble(self, "Edit Value", f"New value for {self.names.get(key, key)}:",
+                                             float(current_val), -10000, 10000, 3)
         if ok:
             self.set_value(key, new_val)
-            button.setText(str(round(new_val, 3)))
-            self.update_status(key, new_val, status_label)
+            shown = self.get_value(key)
+            button.setText(self.format_value(shown))
+            self.update_status(key, shown, status_label)

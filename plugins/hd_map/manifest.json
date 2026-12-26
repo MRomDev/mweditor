@@ -1,0 +1,72 @@
+{
+ "tile_size": 1024,
+ "format": "webp",
+ "quality": 80,
+ "levels": [
+  {
+   "level": 0,
+   "ppm": 8.0,
+   "width": 42400,
+   "height": 36915,
+   "cols": 42,
+   "rows": 37
+  },
+  {
+   "level": 1,
+   "ppm": 4.0,
+   "width": 21200,
+   "height": 18458,
+   "cols": 21,
+   "rows": 19
+  },
+  {
+   "level": 2,
+   "ppm": 2.0,
+   "width": 10600,
+   "height": 9229,
+   "cols": 11,
+   "rows": 10
+  },
+  {
+   "level": 3,
+   "ppm": 1.0,
+   "width": 5300,
+   "height": 4615,
+   "cols": 6,
+   "rows": 5
+  },
+  {
+   "level": 4,
+   "ppm": 0.5,
+   "width": 2650,
+   "height": 2308,
+   "cols": 3,
+   "rows": 3
+  },
+  {
+   "level": 5,
+   "ppm": 0.25,
+   "width": 1325,
+   "height": 1154,
+   "cols": 2,
+   "rows": 2
+  },
+  {
+   "level": 6,
+   "ppm": 0.125,
+   "width": 663,
+   "height": 577,
+   "cols": 1,
+   "rows": 1
+  }
+ ],
+ "geometry": {
+  "origin_x": -2300,
+  "v_top": 2700.487,
+  "tilt_deg": 3,
+  "cos": 0.9986295347545738,
+  "sin": 0.052335956242943835,
+  "stretch": 1.001372345997921,
+  "formula": "u = x ; v = z*cos + y*sin ; px = (u - origin_x)*ppm ; py = (v_top - v)*ppm*stretch"
+ }
+}

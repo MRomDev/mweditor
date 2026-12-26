@@ -31,13 +31,15 @@ class TeleportDialog(QDialog):
         for filename, data_dict in self.files_data.items():
             for key, item in data_dict.items():
                 if item.get("type") == "TRANSFORM":
-                    # Use a clean name
-                    display_name = key
-                    if display_name.lower().endswith("transform"):
-                         display_name = display_name[:-9]
-                    
-                    # Ensure uniqueness if needed, or just overwrite/append suffix
-                    # For now assume unique enough or okay to overwrite (simple approach)
+                    # Clean key, then the name from the one name base ("Alternator 1 (VIN1331)")
+                    clean_key = key
+                    if clean_key.lower().endswith("transform"):
+                         clean_key = clean_key[:-9]
+                    elif clean_key.upper().endswith("POS"):
+                         clean_key = clean_key[:-3]
+                    from ui import names
+                    name = names.display_name(clean_key)
+                    display_name = name if name == clean_key else f"{name} ({clean_key})"
                     self.transform_items[display_name] = item
 
     def init_ui(self):

@@ -1,8 +1,10 @@
-# My Winter Editor (MWE) (Alpha)
+# My Winter Editor (MWE)
 
 **⚠️ WORK IN PROGRESS / EARLY ACCESS ⚠️**
 
 > **Note:** This project is in a very early stage of development. Many features are partially implemented or currently disabled. Use with caution and always backup your save files!
+
+What changed in each version: [CHANGELOG.md](CHANGELOG.md)
 
 ## Overview
 My Winter Editor (MWE) is a modern, Python-based save game editor for *My Winter Car*, rewritten using PyQt5 to provide a responsive and feature-rich user interface.

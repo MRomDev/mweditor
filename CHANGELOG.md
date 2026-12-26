@@ -1,0 +1,79 @@
+# Changelog
+
+All notable changes to My Winter Editor. The build number is shown in the window title,
+in About and in the exe's file properties.
+
+## 1.0 (not released yet)
+
+Changes since **1.0 Alpha**.
+
+### Added
+- **Save backups**: before saving, the save files are copied to an `MWE Backups` folder
+  next to them (one folder per save, the last 20 are kept). *Options > Make Backup*,
+  *Options > Open Backups Folder*.
+- **Safe saving**: the file is written to a temporary file, read back and checked, and only
+  then replaces the save. A failed save leaves the old file untouched.
+- **Check before saving**: warns about values the game would not expect (NaN, wear outside
+  0-100, negative bolt tightness, zero scale...) with *Save anyway / Cancel*.
+  *Options > Check issues when saving*. The same check on demand: *Tools > Issue Report*.
+- **Euler angles**: rotations in *Edit Transform* as X/Y/Z degrees instead of a quaternion
+  (*Options > Use Euler Angles*). Untouched angles keep the exact original value.
+- **Display Raw Names**: show save keys (`VIN1331`) instead of part names everywhere.
+- **Update check**: looks for a newer release on GitHub at start-up
+  (*Options > Check For Updates*) or on demand (*? > Check for Updates...*).
+- **Game folder**: *Options > Game Folder...* (found in Steam automatically until set).
+  *File > Launch game*, *File > Launch game (steam)* and *File > Open in explorer* now work.
+- **Parameter names** next to the save keys in the entries table
+  (`VIN2041DAT - Fuel Level`).
+- **Parts Review** dialog: parts grouped by type with wear bars, search, teleport and map
+  actions, and a **Report Generator** for wear reports.
+- **Item Cleaner** (was World Cleaner): condition builder with AND/OR groups, more fields,
+  distance filter from a point picked on the map.
+- **Manage Keys** dialog, **Time** dialog, **Dark theme**.
+- **Compare to Save**: compare with any save file, results open in the browser.
+- **Plugins**: a *Plugins* menu; plugins live in the `plugins` folder next to the exe and
+  can be switched on and off. Plugins that need the game files stay disabled until the game
+  folder is known. Included:
+  - **HD Map**: the full in-game map capture (8 px/m), loads as you zoom.
+  - **Corris VIN Viewer**: the Corris built to the VIN of the open save, in 3D, with the
+    museum inspection checklist (the model is extracted from your own game files).
+- **New map**: higher quality map picture with exact game coordinates. Zooming out stops
+  when the whole map is in the window, zooming in stops at 48 px/m; the area around the
+  map is dark instead of white.
+- *? > Report a Bug...* opens the GitHub issue page; the About feedback button does too.
+- App **icon**, version and **build number** in the window title, About and file properties.
+
+### Changed
+- **Part names updated to the current game**: 287 parts, 80 items and the part parameters,
+  taken from the game data and reviewed by hand (new parts, shop and catalogue names,
+  variants). All windows use the same names; names you add in `mwe.ini` (section
+  *Localization*) now extend the built-in names instead of replacing all of them.
+- Teleport and the Item Cleaner map show part names instead of save keys.
+- Errors are shown instead of being ignored (opening a file, editing a value, part orders).
+- About: "by MRomDev, UI based on MSCEditor by durkhaz".
+
+### Fixed
+- *Options > Make Backup* did nothing: saving overwrote the save without a copy.
+- The other *Options* items (updates, Euler angles, raw names, check issues) did nothing.
+- A damaged or cut-off save file opened silently with only part of its values; saving it
+  would have lost the rest. Such files are now refused with an explanation.
+- Wrong part names: rear lights left/right were swapped, the carburettor was shown as
+  "1bcarb", power brake parts were mixed up; the "(b)" marks are gone.
+- Disabled menu items that were never implemented now work (see *Added*).
+- File dialogs did not show hidden folders, so the save folder in AppData could not be
+  reached. They now show hidden folders and open in the save folder.
+- **Rivett Report** limits are now taken from the game's own engine logic:
+  - valve clearances target 5.00, with the tolerance of the installed camshaft
+    (stock ±2.00, racing A-D ±1.75/1.25/1.00/0.75); the exhaust/intake labels were swapped;
+  - spark timing: best 15.0, retarded below 5, advanced above 15;
+  - cam timing shows crank - cam (0 = good, +5 spits, -5 backfires);
+  - fan belt: 1.0 is ideal, above 6 the belt is off;
+  - wheel alignment: each front wheel within ±0.1, as in the inspection;
+  - fluid capacities from the game (oil 3.7, coolant 8.5, gearbox 6.3...), oil
+    contamination on its real 0-100 scale;
+  - parts that are not installed show "No part" instead of a wrong "Bad";
+  - the hints explain what each setting does and what Fleetari sets.
+
+## 1.0 Alpha (2026-02-01)
+
+First public version.

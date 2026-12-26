@@ -66,7 +66,9 @@ class DataType(Enum):
 
 class ES2Reader:
     def __init__(self):
-        pass
+        # Set by read_bytes/read_file: None if the whole file was read, else why not
+        # (empty, not an ES2 save, cut off). The caller must not save such a file back.
+        self.last_problem = None
 
     def _process_element(self, ba):
         """Internal method to process a single element of byte array"""
@@ -364,6 +366,8 @@ class ES2Reader:
         elementsArray = {}
         sectionStarted = False
         sectionEnd = 0
+        self.last_problem = None
+        broken = False
 
         while bytePos < len(ba):
             # Check for section start (0x7E)
@@ -376,7 +380,7 @@ class ES2Reader:
                     struct.unpack("<i", bytes(ba[bytePos + ba[bytePos + 1] + 2: bytePos + ba[bytePos + 1] + 6]))[0]
                     sectionEnd = bytePos + ba[bytePos + 1] + 5 + offset_val
                 except struct.error:
-                    # print("Error calculating section end")
+                    broken = True
                     break
 
                 elementBA = [ba[bytePos]]
@@ -406,6 +410,13 @@ class ES2Reader:
 
             bytePos = bytePos + 1
 
+        if not ba:
+            self.last_problem = "the file is empty"
+        elif not elementsArray:
+            self.last_problem = "this is not an ES2 save file (no values found)"
+        elif broken or sectionStarted:
+            self.last_problem = (f"the file is cut off or damaged after {len(elementsArray)} values "
+                                 f"(at byte {bytePos} of {len(ba)})")
         return elementsArray
 
     def read_file(self, filepath: str) -> dict:

@@ -177,9 +177,13 @@ def process_vin_data(key):
     return global_id, local_id
 
 def translate_vin(key, custom_localization=None):
-    global_id, local_id = process_vin_data(key)
-    loc_map = custom_localization if custom_localization is not None else default_localization
-    g_lower = global_id.lower()
-    if g_lower in loc_map:
-        return f"{loc_map[g_lower]} {local_id}".strip()
-    return f"{global_id} {local_id}".strip() if global_id else key
+    """Display name of a save key. Kept for old callers and plugins: the names come from
+    the one name base in ui/names.py (default_localization above is only the old list the
+    base was seeded from)."""
+    from ui import names
+    if custom_localization:
+        global_id, local_id = process_vin_data(key)
+        name = custom_localization.get(global_id.lower())
+        if name and not names.is_raw():
+            return f"{name} {local_id}".strip()
+    return names.display_name(key)

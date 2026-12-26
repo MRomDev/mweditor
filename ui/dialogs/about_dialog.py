@@ -7,7 +7,7 @@ class AboutDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setWindowTitle("About")
-        self.setFixedSize(303, 201)  # 173*1.75, 115*1.75
+        self.setMinimumWidth(320)
         self.init_ui()
 
     def init_ui(self):
@@ -18,9 +18,15 @@ class AboutDialog(QDialog):
         info_layout.addStretch()
 
         version_layout = QVBoxLayout()
-        version_layout.addWidget(QLabel("MWEditor v1.0"))
-        version_layout.addWidget(QLabel("by durkhaz"))
+        from ui.version import APP_VERSION, BUILD, BUILD_DATE
+        version_layout.addWidget(QLabel(f"MWEditor v{APP_VERSION}"))
+        version_layout.addWidget(QLabel(f"Build {BUILD} ({BUILD_DATE})" if BUILD else "Run from source"))
+        version_layout.addWidget(QLabel("by MRomDev"))
+        credit = QLabel("UI based on MSCEditor by durkhaz")
+        credit.setStyleSheet("color: gray;")
+        version_layout.addWidget(credit)
         info_layout.addLayout(version_layout)
+        info_layout.addStretch()
 
         layout.addLayout(info_layout)
 
@@ -37,6 +43,7 @@ class AboutDialog(QDialog):
         button_layout = QHBoxLayout()
 
         feedback_btn = QPushButton("Give Feedback*")
+        feedback_btn.clicked.connect(self.open_feedback)
         button_layout.addWidget(feedback_btn)
 
         close_btn = QPushButton("Close")
@@ -46,8 +53,15 @@ class AboutDialog(QDialog):
         layout.addLayout(button_layout)
 
         # Note
-        note = QLabel("(* opens steam community thread)")
+        note = QLabel("(* opens the issue page on GitHub)")
         note.setAlignment(Qt.AlignCenter)
         layout.addWidget(note)
 
         self.setLayout(layout)
+        self.setFixedSize(self.sizeHint())        # fits the text, whatever the font
+
+    def open_feedback(self):
+        from PyQt5.QtCore import QUrl
+        from PyQt5.QtGui import QDesktopServices
+        from ui.version import ISSUES_URL
+        QDesktopServices.openUrl(QUrl(ISSUES_URL))

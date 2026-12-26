@@ -9,7 +9,7 @@ from PyQt5.QtGui import QPixmap, QPen, QBrush, QColor, QWheelEvent, QTransform, 
 from ..data_group import DataGroup
 from ..config_manager import ConfigManager
 from .teleport_dialog import TeleportDialog
-from utils import resource_path
+from ..world_map import install_map, setup_map_view, zoom_map_view, clamp_map_view
 
 class MapGraphicsView(QGraphicsView):
     item_right_clicked = pyqtSignal(object, QPointF) # data, proper_pos
@@ -21,16 +21,14 @@ class MapGraphicsView(QGraphicsView):
         self.setTransformationAnchor(QGraphicsView.AnchorUnderMouse)
         self.setResizeAnchor(QGraphicsView.AnchorUnderMouse)
         self._zoom = 0
-    
+        setup_map_view(self)
+
     def wheelEvent(self, event: QWheelEvent):
-        if event.angleDelta().y() > 0:
-            factor = 1.25
-            self._zoom += 1
-        else:
-            factor = 0.8
-            self._zoom -= 1
-        
-        self.scale(factor, factor)
+        zoom_map_view(self, 1.25 if event.angleDelta().y() > 0 else 0.8)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        clamp_map_view(self)
 
     def contextMenuEvent(self, event):
         # Determine if we clicked on an item or empty space
@@ -58,11 +56,10 @@ class MapDialog(QDialog):
         self.view.setScene(self.scene)
         self.view.item_right_clicked.connect(self.on_map_item_right_click)
         
-        # Coordinate Systems Constants
-        self.SCALE_X = 5.17175
-        self.OFFSET_X = -1859.11
-        self.SCALE_Z = -5.22278
-        self.OFFSET_Z = 1823.45
+        # Game <-> map coordinates come from ui.world_map (set in load_map_image)
+        self.map_geo = None
+        self._fitted = False
+        self._focus_pos = None
 
         # Data holders
         self.category_items = {
@@ -168,17 +165,19 @@ class MapDialog(QDialog):
         return super().eventFilter(source, event)
 
     def load_map_image(self):
-        # Load map_mwc.png
-        try:
-            image_path = resource_path("map_mwc.png")
-            pixmap = QPixmap(image_path)
-            if not pixmap.isNull():
-                self.map_item = self.scene.addPixmap(pixmap)
-                self.scene.setSceneRect(QRectF(pixmap.rect()))
-            else:
-                self.scene.addText(f"Failed to load map_mwc.png from {image_path}")
-        except Exception as e:
-            self.scene.addText(f"Error: {e}")
+        # Built-in map, or a better one from a plugin (see ui/world_map.py)
+        self.map_geo, self.map_item, error = install_map(self.scene)
+        if error:
+            self.scene.addText(f"Failed to load the map: {error}")
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        if not self._fitted:
+            self._fitted = True
+            self.view.fitInView(self.scene.sceneRect(), Qt.KeepAspectRatio)
+            if self._focus_pos:
+                self.view.scale(6, 6)
+                self.view.centerOn(*self._focus_pos)
 
     def process_data(self):
         # 1. Landmarks from ConfigManager
@@ -192,6 +191,7 @@ class MapDialog(QDialog):
                          self.category_items["LANDMARKS"].append({
                              "name": loc["name"],
                              "x": coords[0],
+                             "y": coords[1],
                              "z": coords[2],
                              "type": "LANDMARK"
                          })
@@ -216,6 +216,7 @@ class MapDialog(QDialog):
                     self.category_items[category].append({
                         "name": display_name_loc,
                         "x": t.pos.x,
+                        "y": t.pos.y,
                         "z": t.pos.z,
                         "type": "ITEM",
                         "obj": data,
@@ -253,9 +254,12 @@ class MapDialog(QDialog):
                 node.setFlags(node.flags() | Qt.ItemIsUserCheckable)
                 
                 # Create map marker
-                px, py = self.real_to_pixel(item_data["x"], item_data["z"])
+                px, py = self.real_to_pixel(item_data["x"], item_data["z"], item_data.get("y", 0.0))
                 
-                marker = QGraphicsEllipseItem(px - size/2, py - size/2, size, size)
+                # constant size on screen at any zoom
+                marker = QGraphicsEllipseItem(-size/2, -size/2, size, size)
+                marker.setPos(px, py)
+                marker.setFlag(QGraphicsItem.ItemIgnoresTransformations)
                 marker.setBrush(QBrush(color))
                 marker.setPen(QPen(Qt.black, 1))
                 marker.setFlag(QGraphicsItem.ItemIsSelectable)
@@ -282,8 +286,7 @@ class MapDialog(QDialog):
                 self.markers[id(node)] = marker
 
         if focused_marker_pos:
-            self.view.centerOn(focused_marker_pos[0], focused_marker_pos[1])
-            self.view.scale(2.5, 2.5)
+            self._focus_pos = focused_marker_pos      # applied in showEvent after fitting
 
     def on_tree_item_changed(self, item, column):
         # Update visibility based on check state
@@ -304,15 +307,11 @@ class MapDialog(QDialog):
         for i in range(root.childCount()):
             root.child(i).setCheckState(0, Qt.Unchecked)
 
-    def real_to_pixel(self, x, z):
-        px = (x - self.OFFSET_X) / self.SCALE_X
-        py = (z - self.OFFSET_Z) / self.SCALE_Z
-        return px, py
+    def real_to_pixel(self, x, z, y=0.0):
+        return self.map_geo.real_to_pixel(x, z, y)
 
     def pixel_to_real(self, px, py):
-        rx = self.SCALE_X * px + self.OFFSET_X
-        rz = self.SCALE_Z * py + self.OFFSET_Z
-        return rx, rz
+        return self.map_geo.pixel_to_real(px, py)
 
     def on_map_item_right_click(self, data, pos):
         # Calculate real world coordinates of the click

@@ -9,7 +9,7 @@ from PyQt5.QtWidgets import (
 from PyQt5.QtCore import Qt, pyqtSignal, QPointF, QRectF
 from PyQt5.QtGui import QColor, QFont, QPixmap, QBrush, QPen, QPainter
 from es2reader import Vector3, Transform
-from utils import resource_path
+from ui.world_map import install_map, setup_map_view, zoom_map_view, clamp_map_view
 
 class RuleBlockWidget(QFrame):
     """A visual 'Scratch-like' condition row block"""
@@ -396,13 +396,14 @@ class MapGraphicsView(QGraphicsView):
         self.setRenderHint(QPainter.Antialiasing)
         self.setTransformationAnchor(QGraphicsView.AnchorUnderMouse)
         self.setResizeAnchor(QGraphicsView.AnchorUnderMouse)
+        setup_map_view(self)
 
     def wheelEvent(self, event):
-        if event.angleDelta().y() > 0:
-            factor = 1.25
-        else:
-            factor = 0.8
-        self.scale(factor, factor)
+        zoom_map_view(self, 1.25 if event.angleDelta().y() > 0 else 0.8)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        clamp_map_view(self)
 
     def mouseDoubleClickEvent(self, event):
         scene_pos = self.mapToScene(event.pos())
@@ -821,34 +822,23 @@ class WorldCleanerDialog(QDialog):
         self.btn_select_mode.setStyleSheet("")
 
     def load_map_image(self):
-        try:
-            image_path = resource_path("map_mwc.png")
-            pixmap = QPixmap(image_path)
-            if not pixmap.isNull():
-                self.map_item = self.scene.addPixmap(pixmap)
-                self.scene.setSceneRect(QRectF(pixmap.rect()))
-            else:
-                self.scene.addText(f"Failed to load map_mwc.png from {image_path}")
-        except Exception as e:
-            self.scene.addText(f"Error: {e}")
+        # Built-in map, or a better one from a plugin (see ui/world_map.py)
+        self.map_geo, self.map_item, error = install_map(self.scene)
+        self._map_fitted = False
+        if error:
+            self.scene.addText(f"Failed to load the map: {error}")
 
-    def real_to_pixel(self, x, z):
-        SCALE_X = 5.17175
-        OFFSET_X = -1859.11
-        SCALE_Z = -5.22278
-        OFFSET_Z = 1823.45
-        px = (x - OFFSET_X) / SCALE_X
-        py = (z - OFFSET_Z) / SCALE_Z
-        return px, py
+    def showEvent(self, event):
+        super().showEvent(event)
+        if not getattr(self, "_map_fitted", True):
+            self._map_fitted = True
+            self.view.fitInView(self.scene.sceneRect(), Qt.KeepAspectRatio)
+
+    def real_to_pixel(self, x, z, y=0.0):
+        return self.map_geo.real_to_pixel(x, z, y)
 
     def pixel_to_real(self, px, py):
-        SCALE_X = 5.17175
-        OFFSET_X = -1859.11
-        SCALE_Z = -5.22278
-        OFFSET_Z = 1823.45
-        rx = SCALE_X * px + OFFSET_X
-        rz = SCALE_Z * py + OFFSET_Z
-        return rx, rz
+        return self.map_geo.pixel_to_real(px, py)
 
     def eventFilter(self, source, event):
         if source == self.view.viewport() and event.type() == event.MouseMove:
@@ -862,10 +852,11 @@ class WorldCleanerDialog(QDialog):
             rect = QRectF(pos.x() - merge_dist, pos.y() - merge_dist, 
                           merge_dist * 2, merge_dist * 2)
             items = self.view.items(rect.toRect())
+            from ui.names import display_name
             names = []
             for item in items:
                 if item.data(0):
-                    names.append(item.data(0)["key"])
+                    names.append(display_name(item.data(0)["key"]))
             names = list(set(names))
             if names:
                 QToolTip.showText(source.mapToGlobal(pos), "\n".join(names), source)
@@ -995,7 +986,7 @@ class WorldCleanerDialog(QDialog):
                     else:
                         continue
                     
-                    px, py = self.real_to_pixel(x, z)
+                    px, py = self.real_to_pixel(x, z, getattr(t.pos, "y", 0.0))
                     size = 10
                     marker = QGraphicsEllipseItem(-size/2, -size/2, size, size)
                     marker.setPos(px, py)

@@ -1,0 +1,8 @@
+{
+  "id": "hd_map",
+  "name": "HD Map",
+  "version": "1.0 Alpha",
+  "description": "Replaces the built-in map (2 px/m) with the full in-game capture: 8 px/m, tile pyramid, loads as you zoom.",
+  "entry": "plugin.py",
+  "api": 1
+}

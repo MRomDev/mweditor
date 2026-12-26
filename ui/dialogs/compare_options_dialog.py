@@ -16,10 +16,9 @@ class CompareOptionsDialog(QDialog):
         
         # 1. Open External File Selection during initialization
         with preserve_cwd():
-            self.external_file_path, _ = QFileDialog.getOpenFileName(
-                self, "Select File to Compare against", "", "Save Files (*.txt);;All Files (*)",
-                options=QFileDialog.DontUseNativeDialog
-            )
+            from ui import file_dialogs
+            self.external_file_path, _ = file_dialogs.open_file(
+                self, "Select File to Compare against", "", "Save Files (*.txt);;All Files (*)")
 
         self.es2_reader = ES2Reader()
         self.new_data = self.es2_reader.read_file(self.external_file_path)

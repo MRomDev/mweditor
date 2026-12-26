@@ -57,10 +57,10 @@ class ReportViewerDialog(QDialog):
 
     def save_to_file(self):
         with preserve_cwd():
-            filename, _ = QFileDialog.getSaveFileName(
-                self, "Save Report", "parts_wear_report.txt", "Text Files (*.txt);;Markdown Files (*.md);;All Files (*)",
-                options=QFileDialog.DontUseNativeDialog
-            )
+            from ui import file_dialogs
+            filename, _ = file_dialogs.save_file(
+                self, "Save Report", "parts_wear_report.txt",
+                "Text Files (*.txt);;Markdown Files (*.md);;All Files (*)")
         if filename:
             try:
                 with open(filename, "w", encoding="utf-8") as f:
