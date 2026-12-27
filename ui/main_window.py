@@ -6,6 +6,7 @@ from PyQt5.QtWidgets import (
 )
 import os
 from PyQt5.QtCore import Qt
+from PyQt5.QtGui import QColor, QIcon, QPainter, QPixmap
 from ui.themes import DARK_THEME, LIGHT_THEME
 from es2reader import ES2Reader, Vector3, Vector4, Transform
 from utils import preserve_cwd
@@ -23,6 +24,8 @@ from ui.dialogs.keys_dialog import KeysDialog
 from ui.dialogs.compare_options_dialog import CompareOptionsDialog
 from ui.dialogs.map_dialog import MapDialog
 from ui.dialogs.about_dialog import AboutDialog
+
+VALUE_COL, INFO_COL, KEY_COL = 0, 1, 2      # entries table columns
 from ui.dialogs.help_dialog import HelpDialog
 from ui.dialogs.parts_review_dialog import PartsReviewDialog
 from ui.dialogs.world_cleaner_dialog import WorldCleanerDialog
@@ -120,16 +123,18 @@ class MainWindow(QMainWindow):
         right_panel.addWidget(QLabel("Entries:"))
 
         self.entries_table = QTableWidget()
-        self.entries_table.setColumnCount(2)
-        self.entries_table.setHorizontalHeaderLabels(["Value", "Key"])
+        self.entries_table.setColumnCount(3)
+        self.entries_table.setHorizontalHeaderLabels(["Value", "Info", "Key"])
         self.entries_table.verticalHeader().setVisible(False) # Remove row numbers
         self.entries_table.insertRow(0)
         self.entries_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.entries_table.cellClicked.connect(self.on_table_click)
         
         header = self.entries_table.horizontalHeader()
-        header.setSectionResizeMode(0, QHeaderView.Stretch) # Value stretches
-        header.setSectionResizeMode(1, QHeaderView.ResizeToContents) # Key fits content
+        header.setSectionResizeMode(VALUE_COL, QHeaderView.Stretch)
+        header.setSectionResizeMode(INFO_COL, QHeaderView.Interactive)
+        header.setSectionResizeMode(KEY_COL, QHeaderView.ResizeToContents)
+        self.entries_table.setColumnWidth(INFO_COL, 260)
         
         right_panel.addWidget(self.entries_table)
 
@@ -1022,7 +1027,7 @@ class MainWindow(QMainWindow):
             if not item:
                 return
 
-            key_item = self.entries_table.item(row, 1)
+            key_item = self.entries_table.item(row, KEY_COL)
             # Retrieve raw key from UserRole
             key = key_item.data(Qt.UserRole)
             if not key:
@@ -1061,6 +1066,7 @@ class MainWindow(QMainWindow):
                     item.setText(new_val)
             else:
                 self.open_complex_editor(key, val_type, data)
+            self._set_info_cell(row, key, val_type, data.get("value"), self._current_group_key())
                 
         except Exception as e:
             self.report_error("Edit value", "Could not edit this value.", e)
@@ -1108,6 +1114,11 @@ class MainWindow(QMainWindow):
             
             # print(f"Entries: {len(entries)}")
             
+            for r in range(self.entries_table.rowCount()):
+                old = self.entries_table.cellWidget(r, INFO_COL)
+                if old is not None:
+                    old.hide()
+                    self.entries_table.removeCellWidget(r, INFO_COL)
             self.entries_table.setRowCount(len(entries))
             
             for row, key in enumerate(entries):
@@ -1126,7 +1137,8 @@ class MainWindow(QMainWindow):
                     display_value = f"Transform({value.pos.x}, {value.pos.y}, {value.pos.z})"
                 
                 # Set Value (Col 0)
-                self.entries_table.setItem(row, 0, QTableWidgetItem(display_value))
+                self.entries_table.setItem(row, VALUE_COL, QTableWidgetItem(display_value))
+                self._set_info_cell(row, key, val_type, value, group_info.get("key"))
                 
                 # Set Key (Col 1)
                 from ui import names
@@ -1136,13 +1148,67 @@ class MainWindow(QMainWindow):
                 key_item.setFlags(key_item.flags() ^ Qt.ItemIsEditable)
                 # Store the raw key in UserRole for easy retrieval
                 key_item.setData(Qt.UserRole, key)
-                self.entries_table.setItem(row, 1, key_item)
+                self.entries_table.setItem(row, KEY_COL, key_item)
 
         except Exception as e:
             # runs on every click in the list: status bar + console, no pop-up
             import traceback
             traceback.print_exc()
             self.statusBar().showMessage(f"Could not show this entry: {type(e).__name__}: {e}", 15000)
+
+    # ------------------------------------------------------------------ Info column
+
+    def _current_group_key(self):
+        item = self.object_list.currentItem()
+        if not item:
+            return None
+        return (self.dataNavigator.get(item.text()) or {}).get("key")
+
+    def _set_info_cell(self, row, key, val_type, value, group_key):
+        """Info column: meaning of the value, colour square or [Map] button (ui/value_info.py)."""
+        from ui import value_info
+        data = self.current_view_data
+        lookup = lambda k: (data.get(k) or {}).get("value")
+        inf = value_info.info(key, val_type, value, group_key, lookup)
+        old = self.entries_table.cellWidget(row, INFO_COL)
+        if old is not None:
+            old.hide()          # removeCellWidget deletes it only later
+            self.entries_table.removeCellWidget(row, INFO_COL)
+        item = QTableWidgetItem("" if inf.pos else inf.text)
+        item.setFlags(item.flags() & ~Qt.ItemIsEditable)
+        if inf.tip:
+            item.setToolTip(inf.tip)
+        if inf.color is not None:
+            pix = QPixmap(14, 14)
+            pix.fill(inf.color)
+            painter = QPainter(pix)
+            painter.setPen(QColor(128, 128, 128))
+            painter.drawRect(0, 0, 13, 13)
+            painter.end()
+            item.setIcon(QIcon(pix))
+        self.entries_table.setItem(row, INFO_COL, item)
+        if inf.pos:
+            cell = QWidget()
+            lay = QHBoxLayout(cell)
+            lay.setContentsMargins(2, 0, 2, 0)
+            lay.setSpacing(6)
+            btn = QPushButton("Map")
+            btn.setStyleSheet("padding: 0px 10px; min-height: 0px;")
+            btn.setFixedHeight(22)
+            btn.setToolTip("Show this point on a small map")
+            btn.clicked.connect(lambda _=False, k=key, p=inf.pos: self._show_mini_map(k, p))
+            lay.addWidget(btn)
+            label = QLabel(inf.text)
+            label.setToolTip(inf.tip)
+            lay.addWidget(label, 1)
+            self.entries_table.setCellWidget(row, INFO_COL, cell)
+
+    def _show_mini_map(self, key, pos):
+        from ui.dialogs.mini_map_dialog import MiniMapDialog
+        try:
+            MiniMapDialog(self.translate_vin(key) or key, pos, self).exec_()
+        except Exception as e:
+            self.report_error("Map", "Could not open the map.", e)
 
     def translate_vin(self, key):
         # One name base for every window (ui/names.py); Display Raw Names is applied there

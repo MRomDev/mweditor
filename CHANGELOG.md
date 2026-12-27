@@ -3,6 +3,21 @@
 All notable changes to My Winter Editor. The build number is shown in the window title,
 in About and in the exe's file properties.
 
+## Unreleased
+
+### Added
+- **Info column** in the entries table: what a value means, next to the number.
+  - Colours show a colour square, positions a **Map** button that opens a small map
+    with the point (installed parts say "On the car").
+  - Car parts: installed or not, bolts tight ("5 of 6 bolts tight"), wear with a grade,
+    paint type, fluid levels with the game's capacities ("31 of 54 L"), fan belt, carb
+    setting, wheel alignment, odometer.
+  - Single save values: the ad phone numbers (taxi and advert mailer jobs, Reijo's Corris,
+    garage rent), day of the week, hour, taxi and advert jobs, wipers, moped fuel tap,
+    jacket and coverall, CDs, keys, money, fuel prices, player needs and more.
+  - The meanings come from the game's own logic; lists and dictionaries show their first
+    values.
+
 ## 1.0 (2026-12-26)
 
 Changes since **1.0 Alpha**.
