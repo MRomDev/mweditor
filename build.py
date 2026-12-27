@@ -105,6 +105,11 @@ def main():
     cmd = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--onedir", "--noconsole",
            "--add-data", "map_mwc.webp;.", "--add-data", "map_mwc.json;.",
            "--version-file", VERSION_FILE, "--name", "mweditor"]
+    # standard-library modules the editor itself does not import but plugins need; a plugin
+    # cannot bring them in its own stdlib.zip because the package (ctypes) is already frozen.
+    # Without ctypes.util the Corris VIN Viewer (moderngl) cannot open its 3D view.
+    for mod in ("ctypes.util", "ctypes.wintypes"):
+        cmd += ["--hidden-import", mod]
     if os.path.isfile(ICON):
         cmd += ["--icon", ICON, "--add-data", f"{ICON};assets"]
     cmd.append("mweditor.py")

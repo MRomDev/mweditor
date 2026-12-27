@@ -29,6 +29,13 @@ Changes since **1.0**.
   `_internal`.
 - The plugins are unchanged: the 1.0 Alpha plugin zips work with 1.0.1.
 
+### Fixed
+- **Corris VIN Viewer** did not open in the released editor: choosing *Tools > Corris >
+  VIN Viewer (3D)* closed the whole editor (a standard Python module the 3D view needs was
+  missing from the exe). It now opens, with the same 1.0 Alpha plugin.
+- An unexpected error in a menu, button or plugin no longer closes the editor: it shows a
+  message with the details and the editor keeps running.
+
 ## 1.0 (2026-12-26)
 
 Changes since **1.0 Alpha**.
