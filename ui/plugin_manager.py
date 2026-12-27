@@ -5,6 +5,8 @@ A plugin is a folder in  <MWE folder>/plugins/<name>/  with
   plugin.json   {"id": "hd_map", "name": "HD Map", "version": "1.0",
                  "description": "...", "entry": "plugin.py", "api": 1,
                  "requires": ["game_path"]}    optional: menu items disabled until met
+                 requirements: "game_path" (game folder known), "vin_save" (an open
+                 carparts.txt with the Corris VIN)
   plugin.py     def register(api): ...      (called once at start-up)
 
 `api` is a PluginAPI:
@@ -58,12 +60,27 @@ class PluginInfo:
         # disabled (with a tooltip saying why) until the requirement is met
         req = meta.get("requires", [])
         self.requires = [str(r) for r in (req if isinstance(req, list) else [req])]
+        for r in EXTRA_REQUIRES.get(self.id, []):     # plugins made before a requirement existed
+            if r not in self.requires:
+                self.requires.append(r)
         self.menu_actions = []      # every QAction the plugin added, wherever it lives
         self.enabled = True
         self.loaded = False
         self.error = None
         self.module = None
         self.actions = []
+
+
+# Requirements added by the editor for plugins whose plugin.json is older than the requirement
+# (the Corris VIN Viewer 1.0 Alpha only declares game_path, but it shows the VIN of the open save).
+EXTRA_REQUIRES = {"corris_vin": ["vin_save"]}
+
+
+def _vin_save_open(main_window):
+    """An open carparts.txt that has the Corris VIN (VINGen4)."""
+    name = getattr(main_window, "carpartsfilename", "")
+    data = getattr(main_window, "files_data", {}).get(name) if name else None
+    return bool(data) and "VINGen4" in data
 
 
 def _game_dir_known(config):
@@ -186,6 +203,7 @@ class PluginManager:
 
     def files_changed(self):
         """Called by the main window after save files were opened or closed."""
+        self.update_requirements()
         for cb in list(self.files_changed_callbacks):
             try:
                 cb()
@@ -296,6 +314,8 @@ class PluginManager:
         # name: (check(manager) -> bool, why it is missing)
         "game_path": (lambda m: _game_dir_known(m.config),
                       "Needs the game folder: set it in Options > Game Folder..."),
+        "vin_save": (lambda m: _vin_save_open(m.main_window),
+                     "Open a save first: needs carparts.txt with the Corris VIN"),
     }
 
     def missing_requirements(self, info):

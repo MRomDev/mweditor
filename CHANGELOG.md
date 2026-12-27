@@ -33,6 +33,8 @@ Changes since **1.0**.
 - **Corris VIN Viewer** did not open in the released editor: choosing *Tools > Corris >
   VIN Viewer (3D)* closed the whole editor (a standard Python module the 3D view needs was
   missing from the exe). It now opens, with the same 1.0 Alpha plugin.
+- *VIN Viewer (3D)* is available only when a save with the Corris VIN (carparts.txt) is
+  open; until then it is greyed out and its tooltip says why.
 - An unexpected error in a menu, button or plugin no longer closes the editor: it shows a
   message with the details and the editor keeps running.
 
