@@ -31,19 +31,23 @@ SUFFIXES = ("wea", "blt", "pos", "tgh", "dat", "ts", "tt", "aid", "dt1", "dt2", 
 _api = None
 _dock = None
 _panel_action = None
+_gen_action = None
+_del_action = None
 _index = {}             # lower-case part name -> picture path
 
 
 # ------------------------------------------------------------------ setup
 
 def register(api):
-    global _api, _panel_action
+    global _api, _panel_action, _gen_action, _del_action
     _api = api
     _load_index()
-    api.add_menu_action("Generate Previews...", generate, menu=MENU)
+    _gen_action = api.add_menu_action("Generate Previews...", generate, menu=MENU)
     _panel_action = api.add_menu_action("Show Preview Panel", _toggle_panel, checkable=True,
                                         checked=_panel_wanted() and bool(_index), menu=MENU)
     api.add_menu_action("Open Previews Folder", _open_folder, menu=MENU)
+    _del_action = api.add_menu_action("Delete Previews...", delete_previews, menu=MENU)
+    _update_menu()
     from PyQt5 import QtCore
     mw = api.main_window
     mw.object_list.currentItemChanged.connect(lambda *_: _show_selected())
@@ -103,6 +107,50 @@ def _load_index():
         for f in os.listdir(OUT_DIR):
             if f.lower().endswith(".png"):
                 _index[f[:-4].lower()] = os.path.join(OUT_DIR, f)
+    _update_menu()
+
+
+def _update_menu():
+    """Generate / Regenerate by whether pictures exist; Delete only when there is something."""
+    have = bool(_index)
+    if _gen_action is not None:
+        _gen_action.setText("Regenerate Previews..." if have else "Generate Previews...")
+    if _del_action is not None:
+        _del_action.setEnabled(have or os.path.isdir(OUT_DIR))
+
+
+def _folder_size():
+    total = 0
+    for root, _dirs, files in os.walk(OUT_DIR):
+        for f in files:
+            try:
+                total += os.path.getsize(os.path.join(root, f))
+            except OSError:
+                pass
+    return total
+
+
+def delete_previews():
+    from PyQt5 import QtWidgets
+    mw = _api.main_window
+    if not os.path.isdir(OUT_DIR):
+        _load_index()
+        return
+    mb = _folder_size() / 1048576
+    if QtWidgets.QMessageBox.question(
+            mw, "Quick Parts Preview",
+            f"Delete the {len(_index)} preview pictures ({mb:.1f} MB)?\n\n{OUT_DIR}\n\n"
+            "You can make them again any time: Tools > Quick Parts Preview > Generate Previews...",
+            QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No,
+            QtWidgets.QMessageBox.No) != QtWidgets.QMessageBox.Yes:
+        return
+    shutil.rmtree(OUT_DIR, ignore_errors=True)
+    shutil.rmtree(OUT_DIR + ".new", ignore_errors=True)
+    _load_index()
+    _show_selected()
+    if os.path.isdir(OUT_DIR):
+        QtWidgets.QMessageBox.warning(mw, "Quick Parts Preview",
+                                      f"Some files could not be deleted (in use?):\n{OUT_DIR}")
 
 
 def _manifest():
