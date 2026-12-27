@@ -1,0 +1,1148 @@
+{
+ "version": 1,
+ "size": 512,
+ "game_version": "v.261218-01",
+ "note": "Preview angles per part prefab: side, roll/tilt/turn in degrees.",
+ "parts": {
+  "ANTENNA0": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "CARB2BRLa0": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "CARB4BRLa0": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "CARBATTERY0": {
+   "side": "front",
+   "roll": 75,
+   "tilt": -30,
+   "turn": 60
+  },
+  "EXHAUSTFa0": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "EXHAUSTRa0": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "EXHAUSTSIDELa0": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "EXHAUSTSIDERa1": {
+   "side": "top",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "EXHAUSTSa0": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "EXHAUSTTIPa0": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "EXHAUSTYa0": {
+   "side": "front",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "FANBELT0": {
+   "side": "right",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "FLAREFLa0": {
+   "side": "back",
+   "roll": -90,
+   "tilt": 30,
+   "turn": 60
+  },
+  "FLAREFRa0": {
+   "side": "front",
+   "roll": 90,
+   "tilt": 30,
+   "turn": 90
+  },
+  "FLARERLa0": {
+   "side": "left",
+   "roll": -118,
+   "tilt": 25,
+   "turn": 30
+  },
+  "FLARERRa0": {
+   "side": "right",
+   "roll": 90,
+   "tilt": 25,
+   "turn": 30
+  },
+  "FSPOILERa0": {
+   "side": "left",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "FSPOILERb0": {
+   "side": "top",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "GEARBOX5SPD": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "HUBCAPa0": {
+   "side": "left",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "LIGHTBAR0": {
+   "side": "top",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "MUDFLAPa0": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "OILFILTR0": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "RACESEATDx0": {
+   "side": "top",
+   "roll": 180,
+   "tilt": -25,
+   "turn": 30
+  },
+  "RACESEATPx0": {
+   "side": "top",
+   "roll": 180,
+   "tilt": -25,
+   "turn": 30
+  },
+  "RACESHOCKF0": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "RACESHOCKR0": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": -30
+  },
+  "RIM13STEELa0": {
+   "side": "left",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "RIM14DRAGGARa0": {
+   "side": "left",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "RIM14GOLDa0": {
+   "side": "left",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "RIM14OCTOa0": {
+   "side": "left",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "RIM14SLOTa0": {
+   "side": "left",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "RIM14SLXa0": {
+   "side": "left",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "RIM14SPOKEUa0": {
+   "side": "left",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "RIM14SPOKEa0": {
+   "side": "left",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "RIM14STEELa0": {
+   "side": "left",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "RIM14STEELb0": {
+   "side": "left",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "RIM14TURBINEa0": {
+   "side": "left",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "RIM15ALLOYSTARa0": {
+   "side": "left",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "RIM15CORRISRACINGa0": {
+   "side": "left",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "RIM15RALLYa0": {
+   "side": "left",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "RIM15TRISTARa0": {
+   "side": "left",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "RSPOILERa0": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "RSPOILERb0": {
+   "side": "top",
+   "roll": 180,
+   "tilt": -45,
+   "turn": -30
+  },
+  "RSPOILERc0": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "RSPOILERd0": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "SKIDPLATE0": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "SKIRTaL0": {
+   "side": "top",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "SKIRTaR0": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "SKIRTbL0": {
+   "side": "top",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "SKIRTbR0": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "SPRINGa0": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "SPRINGb0": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "SPRINGc0": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "SPRKPLUG0": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "STEERRACEa0": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "TOWBARa0": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "TireSize_175-50-15": {
+   "side": "front",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "TireSize_175-60-14": {
+   "side": "front",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "TireSize_175-65-15": {
+   "side": "front",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "TireSize_175-70-13": {
+   "side": "front",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "TireSize_175-75-14": {
+   "side": "front",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "TireSize_175-82-13": {
+   "side": "front",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN1010": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN102": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN103": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN104": {
+   "side": "top",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN105": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN106": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN107": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN108": {
+   "side": "front",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN109": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN110": {
+   "side": "top",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN1110": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN113": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN114": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN114B": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN115": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN116": {
+   "side": "top",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN117": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN118": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN119": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN120": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN121": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN122": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN1230": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN124": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN125": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN126": {
+   "side": "top",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN127": {
+   "side": "top",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN128": {
+   "side": "top",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN129": {
+   "side": "right",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN130": {
+   "side": "top",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN131": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN132": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN133": {
+   "side": "top",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN134": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN135": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN136": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN137": {
+   "side": "top",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN138": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN201": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN202": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN203": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN204": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN205": {
+   "side": "left",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN206": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN207": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN208": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN209": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN210": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN2110": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN212": {
+   "side": "front",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN213": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN213B": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN214": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN215": {
+   "side": "top",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN216": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN217": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN218": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN219": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN220": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN221": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN301": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN302": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN305": {
+   "side": "left",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN306": {
+   "side": "right",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN307": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN308": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN309": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN310": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN311": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN311B": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN312": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN313": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN314": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN315": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN319": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN401": {
+   "side": "top",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN402": {
+   "side": "top",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN403": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN404": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN405": {
+   "side": "top",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN405B": {
+   "side": "top",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN405C": {
+   "side": "top",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN406": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN406B": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN407": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": -30
+  },
+  "VIN408": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN409": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN410": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": -30
+  },
+  "VIN411": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 56
+  },
+  "VIN412": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN412B": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN412C": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN413": {
+   "side": "top",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN413B": {
+   "side": "top",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN413C": {
+   "side": "top",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN413D": {
+   "side": "top",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN414": {
+   "side": "left",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN501": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN502": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN502B": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN503": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN504": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN504B": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN505": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN506": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN506B": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN506C": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN507": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN508": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN509": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN510": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN511": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN512": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN513": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 90
+  },
+  "VIN513B": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 90
+  },
+  "VIN514": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 90
+  },
+  "VIN514B": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 90
+  },
+  "VIN515": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN516": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 90
+  },
+  "VIN517": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN518": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN519": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN520": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN521": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "VIN522": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "WGRILLE0": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  },
+  "WHEELCOVER0": {
+   "side": "bottom",
+   "roll": 0,
+   "tilt": 25,
+   "turn": 30
+  }
+ }
+}
