@@ -1,4 +1,4 @@
-"""Build mweditor.exe with a growing build number.
+"""Build My Winter Editor (a folder: mweditor.exe + _internal) with a growing build number.
 
     python build.py            next build number, then PyInstaller (what build.bat runs)
     python build.py --dry-run  only show the number and files it would write
@@ -7,6 +7,9 @@ Every run takes the next number from build_number.txt (kept in git, so the count
 on any machine), writes it into ui/build_info.py (read by ui/version.py: About, window
 title) and into the exe's Windows file properties (version 1.0.0.<build>).
 A build that fails still uses up its number: numbers are never reused.
+
+The build is a folder (PyInstaller onedir), not one exe: a one-file exe unpacks itself to a
+temp folder on every start, which antivirus heuristics often flag.
 """
 
 import datetime
@@ -99,7 +102,7 @@ def main():
         shutil.rmtree(os.path.join(ROOT, d), ignore_errors=True)
     write_text(VERSION_FILE, windows_version_info(APP_NAME, APP_VERSION, build))
 
-    cmd = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--onefile", "--noconsole",
+    cmd = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--onedir", "--noconsole",
            "--add-data", "map_mwc.webp;.", "--add-data", "map_mwc.json;.",
            "--version-file", VERSION_FILE, "--name", "mweditor"]
     if os.path.isfile(ICON):
@@ -118,8 +121,10 @@ def main():
             # files (e.g. the Corris model) must not be shipped
             top = os.path.dirname(os.path.abspath(folder)) == plugins
             return [n for n in names if n == "__pycache__" or (top and n == "cache")]
-        shutil.copytree(plugins, os.path.join(ROOT, "dist", "plugins"), ignore=skip, dirs_exist_ok=True)
-    print(f"Build complete: dist\\mweditor.exe - {APP_VERSION} build {build} (plugins in dist\\plugins)")
+        shutil.copytree(plugins, os.path.join(ROOT, "dist", "mweditor", "plugins"), ignore=skip,
+                        dirs_exist_ok=True)
+    print(f"Build complete: dist\\mweditor\\mweditor.exe - {APP_VERSION} build {build} "
+          f"(plugin code in dist\\mweditor\\plugins)")
     return 0
 
 

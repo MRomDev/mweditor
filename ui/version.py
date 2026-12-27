@@ -5,7 +5,7 @@ build (build.py writes ui/build_info.py). Run from source there is no build numb
 """
 
 APP_NAME = "My Winter Editor"
-APP_VERSION = "1.0"                # same form as the GitHub release tag without the "v"
+APP_VERSION = "1.0.1"                # same form as the GitHub release tag without the "v"
 GITHUB_REPO = "MRomDev/mweditor"
 RELEASES_URL = f"https://github.com/{GITHUB_REPO}/releases"
 ISSUES_URL = f"https://github.com/{GITHUB_REPO}/issues"

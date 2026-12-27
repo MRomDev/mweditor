@@ -3,7 +3,9 @@
 All notable changes to My Winter Editor. The build number is shown in the window title,
 in About and in the exe's file properties.
 
-## Unreleased
+## 1.0.1 (2026-12-27)
+
+Changes since **1.0**.
 
 ### Added
 - **Info column** in the entries table: what a value means, next to the number.
@@ -19,6 +21,13 @@ in About and in the exe's file properties.
     values.
 - The ad phone numbers in the list have names ("Garage Rent (phone 08-642891)") instead of
   bare numbers.
+
+### Changed
+- The editor now comes as a **folder** (`mweditor.exe` + `_internal`) in a zip instead of one
+  exe. A one-file exe unpacks itself to a temp folder on every start, which some antivirus
+  programs flag by mistake; the folder also starts faster. Keep `mweditor.exe` next to
+  `_internal`.
+- The plugins are unchanged: the 1.0 Alpha plugin zips work with 1.0.1.
 
 ## 1.0 (2026-12-26)
 

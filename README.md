@@ -28,9 +28,9 @@ My Winter Editor (MWE) is a modern, Python-based save game editor for *My Winter
    ```
 
 ## Building the exe
-The released `MWEditor-*.exe` is built from this repository with PyInstaller (one file,
-no console, no UPX), Windows 10/11 64-bit:
-1. Install Python 3.10+ (the 1.0 release was built with Python 3.14).
+The released `MWEditor-*.zip` is built from this repository with PyInstaller (a folder:
+`mweditor.exe` + `_internal`, no console, no UPX), Windows 10/11 64-bit:
+1. Install Python 3.10+ (the 1.0 releases were built with Python 3.14).
 2. In the repository folder:
    ```bat
    python -m venv .venv
@@ -38,8 +38,8 @@ no console, no UPX), Windows 10/11 64-bit:
    build.bat
    ```
    `build.bat` runs `build.py`: it writes the version and build number, then calls
-   PyInstaller with the icon and the map files. The result is `dist\mweditor.exe`
-   (plus the plugin code in `dist\plugins`).
+   PyInstaller with the icon and the map files. The result is the folder `dist\mweditor`
+   (`mweditor.exe`, `_internal` and the plugin code in `plugins`).
 3. Each build gets the next build number from `build_number.txt`; the window title and
    About show it.
 
