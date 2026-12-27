@@ -1,7 +1,10 @@
-r"""Part Previews plugin: a picture of the selected car part in a side panel.
+r"""Quick Parts Preview plugin: a picture of the selected car part in a side panel.
+
+Only a quick look (one fixed picture per part); the full 3D part viewer with paint and
+variants is a separate, bigger plugin.
 
 The pictures are rendered on the user's PC from the game files and stored in
-%LOCALAPPDATA%\MyWinterEditor\part_previews (never shipped: they are made from game assets).
+%LOCALAPPDATA%\MyWinterEditor\quick_parts_preview (never shipped: they are made from game assets).
 presets.json holds the angle of every part (side + roll/tilt/turn), picked by hand.
 
 Needs the Corris VIN Viewer plugin next to this one: its lib/ (moderngl, numpy, Pillow,
@@ -18,10 +21,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 CORRIS = os.path.join(os.path.dirname(HERE), "corris_vin")
 LOCAL = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
 CORRIS_CACHE = os.path.join(LOCAL, "MyWinterEditor", "corris_vin")
-OUT_DIR = os.path.join(LOCAL, "MyWinterEditor", "part_previews")
-ASKED_KEY = "plugin_part_previews_asked"
-PANEL_KEY = "plugin_part_previews_panel"
-MENU = "Tools/Part Previews"
+OUT_DIR = os.path.join(LOCAL, "MyWinterEditor", "quick_parts_preview")
+ASKED_KEY = "plugin_quick_parts_preview_asked"
+PANEL_KEY = "plugin_quick_parts_preview_panel"
+MENU = "Tools/Quick Parts Preview"
 # suffixes of the save keys of one part (vin204DAT, vin204AID, ...)
 SUFFIXES = ("wea", "blt", "pos", "tgh", "dat", "ts", "tt", "aid", "dt1", "dt2", "rgb", "pt")
 
@@ -64,13 +67,13 @@ def _first_run():
     if _index:                       # pictures already there (copied by hand, older install)
         return
     box = QtWidgets.QMessageBox(_api.main_window)
-    box.setWindowTitle("Part Previews")
+    box.setWindowTitle("Quick Parts Preview")
     box.setIcon(QtWidgets.QMessageBox.Question)
     box.setText("Generate preview pictures of the car parts now?")
     box.setInformativeText(
         "The pictures are rendered from your own game files and kept on this PC only. "
         "It takes less than a minute.\n\n"
-        "You can do it any time later: Tools > Part Previews > Generate Previews...")
+        "You can do it any time later: Tools > Quick Parts Preview > Generate Previews...")
     now = box.addButton("Generate Now", QtWidgets.QMessageBox.AcceptRole)
     box.addButton("Later", QtWidgets.QMessageBox.RejectRole)
     box.exec_()
@@ -117,10 +120,10 @@ def generate():
     mw = _api.main_window
     if not _setup_paths():
         QtWidgets.QMessageBox.warning(
-            mw, "Part Previews",
-            "The Corris VIN Viewer plugin is needed: Part Previews uses its 3D libraries and "
+            mw, "Quick Parts Preview",
+            "The Corris VIN Viewer plugin is needed: Quick Parts Preview uses its 3D libraries and "
             "its model of the parts.\n\nInstall it into the plugins folder (next to "
-            "part_previews) and restart the editor.")
+            "quick_parts_preview) and restart the editor.")
         return
     if not os.path.isfile(os.path.join(CORRIS_CACHE, "scene.json")) and not _extract_model(mw):
         return
@@ -131,7 +134,7 @@ def generate():
         presets = {}
 
     dlg = QtWidgets.QProgressDialog("Preparing...", "Cancel", 0, 1, mw)
-    dlg.setWindowTitle("Part Previews - generating")
+    dlg.setWindowTitle("Quick Parts Preview - generating")
     dlg.setWindowModality(QtCore.Qt.ApplicationModal)
     dlg.setMinimumDuration(0)
     dlg.setMinimumWidth(420)
@@ -174,7 +177,7 @@ def generate():
     except Exception:
         shutil.rmtree(tmp, ignore_errors=True)
         dlg.close()
-        QtWidgets.QMessageBox.critical(mw, "Part Previews",
+        QtWidgets.QMessageBox.critical(mw, "Quick Parts Preview",
                                        "Could not generate the previews:\n\n" + traceback.format_exc(limit=4))
         return
     finally:
@@ -183,7 +186,7 @@ def generate():
     size = sum(os.path.getsize(p) for p in _index.values()) / 1048576
     _toggle_panel(True)
     QtWidgets.QMessageBox.information(
-        mw, "Part Previews",
+        mw, "Quick Parts Preview",
         f"{len(_index)} previews made in {secs:.0f} s ({size:.1f} MB).\n\n"
         "Select a car part in the list to see its picture in the preview panel.")
 
@@ -196,11 +199,11 @@ def _extract_model(mw):
     data = Path(data) if data else None
     if data is None or not (data / "level2").exists():
         QtWidgets.QMessageBox.warning(
-            mw, "Part Previews",
+            mw, "Quick Parts Preview",
             "The game folder is needed to read the parts: set it in Options > Game Folder...")
         return False
     dlg = QtWidgets.QProgressDialog("Reading the car parts from the game files...", None, 0, 0, mw)
-    dlg.setWindowTitle("Part Previews - step 1 of 2")
+    dlg.setWindowTitle("Quick Parts Preview - step 1 of 2")
     dlg.setWindowModality(QtCore.Qt.ApplicationModal)
     dlg.setMinimumDuration(0)
     dlg.setMinimumWidth(420)
@@ -214,7 +217,7 @@ def _extract_model(mw):
                                QtWidgets.QApplication.processEvents()))
         return True
     except Exception as e:
-        QtWidgets.QMessageBox.critical(mw, "Part Previews", f"Could not read the game files in\n{data}\n\n{e}")
+        QtWidgets.QMessageBox.critical(mw, "Quick Parts Preview", f"Could not read the game files in\n{data}\n\n{e}")
         return False
     finally:
         dlg.close()
@@ -235,7 +238,7 @@ def _make_dock():
             super().closeEvent(e)
             _toggle_panel(False)
 
-    _dock = Dock("Part Preview", mw)
+    _dock = Dock("Quick Parts Preview", mw)
     _dock.setObjectName("PartPreviewDock")
     w = QtWidgets.QWidget()
     lay = QtWidgets.QVBoxLayout(w)
@@ -312,7 +315,7 @@ def _show_selected():
     it = mw.object_list.currentItem()
     _dock.pic.clear()
     if not _index:
-        _dock.caption.setText("No previews yet.\nTools > Part Previews > Generate Previews...")
+        _dock.caption.setText("No previews yet.\nTools > Quick Parts Preview > Generate Previews...")
         return
     if it is None:
         _dock.caption.setText("Select a car part in the list.")
@@ -331,7 +334,7 @@ def _show_selected():
 def _open_folder():
     from PyQt5 import QtCore, QtGui, QtWidgets
     if not os.path.isdir(OUT_DIR):
-        QtWidgets.QMessageBox.information(_api.main_window, "Part Previews",
-                                          "No previews yet: Tools > Part Previews > Generate Previews...")
+        QtWidgets.QMessageBox.information(_api.main_window, "Quick Parts Preview",
+                                          "No previews yet: Tools > Quick Parts Preview > Generate Previews...")
         return
     QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(OUT_DIR))

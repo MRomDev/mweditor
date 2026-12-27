@@ -1,0 +1,8 @@
+{
+  "id": "quick_parts_preview",
+  "name": "Quick Parts Preview",
+  "version": "0.1 Alpha",
+  "description": "A quick picture of the selected car part next to its values. The pictures are rendered from your own game files on this PC (Tools > Quick Parts Preview > Generate Previews). Needs the Corris VIN Viewer plugin (it uses its 3D libraries and model).",
+  "entry": "plugin.py",
+  "api": 1
+}
