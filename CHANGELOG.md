@@ -17,6 +17,8 @@ in About and in the exe's file properties.
     jacket and coverall, CDs, keys, money, fuel prices, player needs and more.
   - The meanings come from the game's own logic; lists and dictionaries show their first
     values.
+- The ad phone numbers in the list have names ("Garage Rent (phone 08-642891)") instead of
+  bare numbers.
 
 ## 1.0 (2026-12-26)
 

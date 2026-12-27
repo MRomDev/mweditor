@@ -64,10 +64,23 @@ def param_of(key, group_key):
     return None if name == suffix else name
 
 
+# Whole save keys that are not parts or items (names_data.py is generated: keep these here).
+# The ad phone numbers: what each number's state is, see ui/value_info.py.
+KEY_NAMES = {
+    "08231206": "Advert Mailer Job (phone 08-231206)",
+    "08712112": "Taxi Driver Job (phone 08-712112)",
+    "08609553": "Corris for Sale, Reijo (phone 08-609553)",
+    "08642891": "Garage Rent (phone 08-642891)",
+}
+
+
 def display_name(key, raw=None):
     """What a window shows for a save key: "Alternator 1" for VIN1331..., the key if unknown."""
     if _raw if raw is None else raw:
         return key
+    whole = _overrides.get(str(key).lower()) or KEY_NAMES.get(str(key))
+    if whole:
+        return whole
     global_id, local_id = process_vin_data(key)
     name = part_name(global_id) if global_id else None
     if name:
