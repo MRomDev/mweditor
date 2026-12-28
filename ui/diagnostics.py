@@ -7,9 +7,10 @@ engine from starting (charging, wear). The editor window and plugins build on th
 
 Every rule comes from the game's own logic (PlayMaker FSMs Starter, Electrics, FuelLine and
 Cylinders in level2); the research notes are mwe_data/research/parts_install/FINDINGS.md,
-sections 10 (wiring) and 11 (starting). What only exists while the game runs (choke, engine
-temperature, automatic gear selector, cam timing angle) cannot be read from the save; such
-points are reported as hints, never as certain causes.
+sections 10 (wiring) and 11 (starting). What only exists while the game runs (engine
+temperature, air-fuel mixture, automatic gear selector) cannot be read from the save; such
+points are reported as hints, never as certain causes. The outside temperature from
+savefile.txt, when given, stands in for the engine temperature of a car that has stood.
 
 A Finding may carry a Fix: plain key edits that apply_fix() writes into the loaded data.
 Fixes only touch values whose meaning is known for sure (wires, bolts, charge, fuel, wear);
@@ -51,6 +52,10 @@ BREAK_WEAR = 1.0                # timing belt, crankshaft: below = broken
 FUEL_MIN = 0.2                  # litres; below the fuel line is empty
 FUEL_LOW = 4.0                  # fuel lamp
 FUEL_TANK_L = 54.0
+CHAMBER_GOOD = 16.0             # CarbChamber on a cold engine: 16 +- 4 starts
+CHAMBER_TOLERANCE = 4.0
+WARM_ENGINE = 3.0               # degrees C; above it the carburettor check is skipped
+TIMING_TOLERANCE = 1.0          # TimingCrank - TimingCam: 0 runs, +5 spits, -5 backfires
 NEW_WEAR = 99.0                 # what fresh parts carry in real saves
 FULL_BOLT = 8
 
@@ -271,8 +276,9 @@ def apply_fix(data, fix):
 # ------------------------------------------------------------------ checks
 
 class _Report:
-    def __init__(self, car):
+    def __init__(self, car, weather=None):
         self.car = car
+        self.weather = weather          # outside temperature from savefile.txt, if known
         self.items = []
         self.step = 0
 
@@ -343,11 +349,22 @@ def _electrics(r):
                       "The battery is flat" if dead else "The battery is too weak to crank",
                       f"Charge {charge:.1f}: the game needs over {ELECTRICS_MIN_CHARGE:g} for power"
                       f" and over {STARTER_MIN_CHARGE:g} to turn the starter.", keys, fix)
-            elif charge <= STARTER_MIN_CHARGE + COLD_PENALTY:
-                r.add("battery.charge", "electrics", CHANCE, "The battery may be too weak in the cold",
-                      f"Charge {charge:.1f}: enough on a warm engine, but a cold engine takes up to"
-                      f" {COLD_PENALTY:g} off it and the starter needs over {STARTER_MIN_CHARGE:g}.",
-                      keys, fix)
+            else:
+                # the game takes the engine temperature (clamped to -20..-0.1) off the charge;
+                # the save has no engine temperature, the outside one is the best guess
+                if r.weather is None:
+                    penalty, where = COLD_PENALTY, f"a cold engine takes up to {COLD_PENALTY:g} off it"
+                else:
+                    penalty = -max(-COLD_PENALTY, min(-0.1, r.weather))
+                    where = (f"at {r.weather:.1f} C outside a cold engine takes about"
+                             f" {penalty:.1f} off it")
+                need = STARTER_MIN_CHARGE + penalty
+                if charge <= need:
+                    r.add("battery.charge", "electrics", CHANCE,
+                          "The battery may be too weak in the cold",
+                          f"Charge {charge:.1f}: enough on a warm engine, but {where} and the"
+                          f" starter needs over {STARTER_MIN_CHARGE:g} (so about {need:.0f} here).",
+                          keys, fix)
 
 
 def _starter(r):
@@ -389,11 +406,26 @@ def _fuel(r):
             r.add("fuel.low", "fuel", WARNING, "Fuel is low",
                   f"{level:.1f} L (the fuel lamp lights under {FUEL_LOW:g} L).", [tank.key + "DAT"], fix)
     r.need_part("fuel_pump", "fuel", "No fuel reaches the carburettor.")
-    r.need_part("carburettor", "fuel", "There is nothing to mix the fuel.")
-    r.add("fuel.ingame", "fuel", INFO, "In the game: choke, mixture and a flooded engine",
-          "Starting also needs the air-fuel mixture between 10 and 15.1 and the right amount"
-          " of fuel in the carburettor (choke on a cold engine, no flooding). These change while"
-          " the game runs and are not in the save.")
+    carb = r.need_part("carburettor", "fuel", "There is nothing to mix the fuel.")
+    chamber = car.number("CarbChamber")
+    warm = r.weather is not None and r.weather > WARM_ENGINE
+    if carb and chamber is not None and not warm:
+        fix = Fix(f"Set the fuel in the carburettor to {CHAMBER_GOOD:g}",
+                  [Edit(car.key("CarbChamber") or "CarbChamber", "FLOAT", CHAMBER_GOOD)])
+        low, high = CHAMBER_GOOD - CHAMBER_TOLERANCE, CHAMBER_GOOD + CHAMBER_TOLERANCE
+        cold = ("On a cold engine (3 C or less) the game starts only with"
+                f" {low:g} - {high:g} in the carburettor chamber.")
+        if chamber > high:
+            r.add("fuel.flooded", "fuel", BLOCKER, "The carburettor is flooded",
+                  f"Chamber {chamber:.1f}. {cold} In the game: crank with the throttle fully"
+                  " down, or take the spark plugs out, to clear it.", ["CarbChamber"], fix)
+        elif chamber < low:
+            r.add("fuel.dry", "fuel", INFO, "Little fuel in the carburettor",
+                  f"Chamber {chamber:.1f}. {cold} It fills while cranking: crank longer, with"
+                  " the choke on a cold engine.", ["CarbChamber"], fix)
+    r.add("fuel.ingame", "fuel", INFO, "In the game: air-fuel mixture",
+          "Starting also needs the air-fuel mixture between 10 and 15.1; it changes with the"
+          " carburettor setting, choke and temperature while the game runs.")
 
 
 def _combustion(r):
@@ -428,9 +460,34 @@ def _combustion(r):
               f"Cylinders that cannot fire: {', '.join(dead)}. The game needs at least one of"
               " cylinders 1 / 4 and one of 2 / 3.")
     r.next_step()
-    r.add("engine.timing", "engine", INFO, "In the game: cam timing",
-          "The crankshaft pulley and camshaft sprocket marks must line up (within 1 degree);"
-          " the angle is not in the save.")
+    _timing(r)
+
+
+def _timing(r):
+    """TimingCrank / TimingCam: the saved angles of the crankshaft pulley and camshaft
+    sprocket marks (EngineTiming FSM). The game compares them as Unity reads them back,
+    0..360 degrees: 0 +- 1 runs, +5 spits, -5 backfires, anything else breaks the cam."""
+    car = r.car
+    crank, cam = car.number("TimingCrank"), car.number("TimingCam")
+    if crank is None or cam is None:
+        return                      # the game picks a matching random angle for both
+    diff = (crank % 360.0) - (cam % 360.0)
+    keys = ["TimingCrank", "TimingCam"]
+    fix = Fix("Line up the timing marks",
+              [Edit(car.key("TimingCam") or "TimingCam", "FLOAT", float(crank))])
+    if abs(diff) <= TIMING_TOLERANCE:
+        return
+    if abs(diff - 5) <= TIMING_TOLERANCE:
+        r.add("engine.timing", "engine", WARNING, "Cam timing is one tooth off (+5)",
+              "The engine runs, but spits and loses power.", keys, fix)
+    elif abs(diff + 5) <= TIMING_TOLERANCE:
+        r.add("engine.timing", "engine", WARNING, "Cam timing is one tooth off (-5)",
+              "The engine runs, but backfires and loses power.", keys, fix)
+    else:
+        r.add("engine.timing", "engine", BLOCKER, "Cam timing is wrong",
+              f"The marks are {diff:+.0f} degrees apart: the valves hit and the camshaft wears"
+              " (-5.5 each try). Line up the crankshaft pulley and camshaft sprocket marks.",
+              keys, fix)
 
 
 def _cylinder(r, cyl):
@@ -528,9 +585,12 @@ def _save_data(r):
                           [Edit(car.key(p.prefix) or p.prefix, "INT", p.number)]))
 
 
-def diagnose(carparts):
-    """Findings for the loaded carparts.txt data, in the order the game checks them."""
-    r = _Report(Car(carparts))
+def diagnose(carparts, savefile=None):
+    """Findings for the loaded carparts.txt data, in the order the game checks them.
+    savefile (the loaded savefile.txt data, optional) gives the outside temperature, which
+    sharpens the cold-start checks."""
+    weather = Car(savefile).number("WeatherTemp") if savefile else None
+    r = _Report(Car(carparts), weather)
     for check in (_electrics, _starter, _fuel, _combustion, _running, _save_data):
         check(r)
     order = {s: i for i, s in enumerate(SEVERITIES)}

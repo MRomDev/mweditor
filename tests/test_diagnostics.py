@@ -180,6 +180,47 @@ class DiagnoseTest(unittest.TestCase):
         self.assertIn("charging", ids(fs, D.WARNING))
         self.assertEqual(D.will_start(fs), "yes")
 
+    def test_cam_timing(self):
+        for crank, cam, sev in ((50.0, 50.0, None), (-4.99e-05, -3.88e-05, None),
+                                (50.0, 55.0, D.WARNING), (55.0, 50.0, D.WARNING),
+                                (70.0, 5.0, D.BLOCKER), (0.0, 355.0, D.BLOCKER)):
+            d = running_car()
+            _put(d, "TimingCrank", "FLOAT", crank)
+            _put(d, "TimingCam", "FLOAT", cam)
+            got = [f for f in D.diagnose(d) if f.id == "engine.timing"]
+            if sev is None:
+                self.assertEqual(got, [], (crank, cam))
+                continue
+            self.assertEqual(got[0].severity, sev, (crank, cam))
+            D.apply_fix(d, got[0].fix)
+            self.assertEqual([f for f in D.diagnose(d) if f.id == "engine.timing"], [])
+
+    def test_carburettor_chamber(self):
+        for chamber, sev in ((16.0, None), (12.5, None), (25.0, D.BLOCKER), (8.0, D.INFO)):
+            d = running_car()
+            _put(d, "CarbChamber", "FLOAT", chamber)
+            got = [f for f in D.diagnose(d) if f.id in ("fuel.flooded", "fuel.dry")]
+            if sev is None:
+                self.assertEqual(got, [], chamber)
+            else:
+                self.assertEqual(got[0].severity, sev, chamber)
+                D.apply_fix(d, got[0].fix)
+                self.assertEqual(d["CarbChamber"]["value"], 16.0)
+
+    def test_warm_weather_skips_the_chamber_check(self):
+        d = running_car()
+        _put(d, "CarbChamber", "FLOAT", 25.0)
+        save = {"WeatherTemp": {"type": "FLOAT", "value": 10.0}}
+        self.assertNotIn("fuel.flooded", ids(D.diagnose(d, save)))
+
+    def test_weather_sets_the_cold_battery_limit(self):
+        d = running_car()
+        d["CARBATTERY01DA1"]["value"] = 100.0
+        mild = {"WeatherTemp": {"type": "FLOAT", "value": -2.0}}       # needs about 93
+        frost = {"WeatherTemp": {"type": "FLOAT", "value": -19.8}}     # needs about 111
+        self.assertNotIn("battery.charge", ids(D.diagnose(d, mild)))
+        self.assertIn("battery.charge", ids(D.diagnose(d, frost), D.CHANCE))
+
     def test_findings_follow_the_game_order(self):
         fs = D.diagnose({})
         steps = [f.step for f in fs]
