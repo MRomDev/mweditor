@@ -18,7 +18,7 @@ in About and in the exe's file properties.
   save. Impossible values in the open files are still listed here.
 - Plugins can use the diagnostics (`api.diagnose`, `api.will_start`, `api.diagnostics`) and
   add their own car-state source to the window (`api.register_diagnostics_source`), e.g. a
-  live state from the running game.
+  live state from the running game, with their own buttons in the window.
 
 ### Changed
 - **License: GPL-3.0** instead of CC BY-NC 4.0 (the editor is built on PyQt5, which is

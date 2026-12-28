@@ -668,10 +668,11 @@ class Source:
     then shows only "status".
     """
 
-    def __init__(self, source_id, title, provider, refresh_ms=0):
+    def __init__(self, source_id, title, provider, refresh_ms=0, actions=None):
         self.id = source_id
         self.title = title
         self.provider = provider
+        self.actions = list(actions or [])    # [(button text, callback(parent window))]
         self.refresh_ms = refresh_ms    # >0: the window re-reads it this often while shown
         self.status = ""                # the provider's last status, also when it had no car
 

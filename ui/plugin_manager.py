@@ -22,7 +22,7 @@ A plugin is a folder in  <MWE folder>/plugins/<name>/  with
   will_start(findings)                   "yes" / "maybe" / "no"
   diagnostics                            the ui.diagnostics module (Finding, Fix, Edit,
                                          severities, apply_fix)
-  register_diagnostics_source(id, title, provider, refresh_ms=0)
+  register_diagnostics_source(id, title, provider, refresh_ms=0, actions=None)
                                          another car state for Tools > Car Diagnostics, e.g. a
                                          live snapshot from a game mod (see diagnostics.Source)
   open_diagnostics(source_id=None)       show the Car Diagnostics window
@@ -199,14 +199,15 @@ class PluginAPI:
     def will_start(self, findings):
         return self.diagnostics.will_start(findings)
 
-    def register_diagnostics_source(self, source_id, title, provider, refresh_ms=0):
+    def register_diagnostics_source(self, source_id, title, provider, refresh_ms=0, actions=None):
         """Offer another car state in Tools > Car Diagnostics ("Car state from" list).
         provider() -> None or {"carparts": {...}, "savefile": {...}, "findings": [...],
         "status": "...", "live": True}; see ui.diagnostics.Source. refresh_ms > 0 re-reads
-        it that often while the window shows it."""
+        it that often while the window shows it. actions: [(button text, callback(window))]
+        shown in the window while this source is selected (e.g. install a game mod)."""
         d = self.diagnostics
         return d.register_source(d.Source(f"{self.plugin_id}:{source_id}", title, provider,
-                                          refresh_ms))
+                                          refresh_ms, actions))
 
     def open_diagnostics(self, source_id=None):
         """Show the Car Diagnostics window, optionally on one of this plugin's sources."""

@@ -53,6 +53,9 @@ class DiagnosticsDialog(QDialog):
         refresh.clicked.connect(self.refresh)
         top.addWidget(refresh)
         lay.addLayout(top)
+        self.actions_row = QHBoxLayout()       # buttons of the selected source (plugins)
+        lay.addLayout(self.actions_row)
+        self._actions_for = None
 
         self.verdict = QLabel()
         font = QFont(self.verdict.font())
@@ -106,6 +109,30 @@ class DiagnosticsDialog(QDialog):
     def _source_changed(self):
         self.refresh()
 
+    def _fill_actions(self, src):
+        sid = src.id if src else None
+        if sid == self._actions_for:
+            return
+        self._actions_for = sid
+        while self.actions_row.count():
+            w = self.actions_row.takeAt(0).widget()
+            if w is not None:
+                w.deleteLater()
+        for text, callback in (src.actions if src else []):
+            b = QPushButton(text)
+            b.clicked.connect(lambda _=False, cb=callback: self._run_action(cb))
+            self.actions_row.addWidget(b)
+        if src and src.actions:
+            self.actions_row.addStretch(1)
+
+    def _run_action(self, callback):
+        try:
+            callback(self)
+        except Exception as e:      # a plugin's button must never break the window
+            from PyQt5.QtWidgets import QMessageBox
+            QMessageBox.warning(self, "Car Diagnostics", str(e))
+        self.refresh()
+
     # ------------------------------------------------------------------ data
     def _carparts(self):
         name = getattr(self.mw, "carpartsfilename", "") or getattr(self.mw, "carpartfilename", "")
@@ -120,6 +147,7 @@ class DiagnosticsDialog(QDialog):
         sid = self.source_box.currentData()
         self.timer.stop()
         status = ""
+        self._fill_actions(D.SOURCES.get(sid))
         if sid == SAVE_SOURCE:
             self.live = False
             car = self._carparts()
