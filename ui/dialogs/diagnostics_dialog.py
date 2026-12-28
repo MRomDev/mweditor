@@ -144,8 +144,8 @@ class DiagnosticsDialog(QDialog):
             self.timer.start(src.refresh_ms)
         if result is None:
             self.live = True
-            self._show([], status or f"{src.title if src else sid}: no car state right now.",
-                       False)
+            self._show([], status or (src.status if src else "")
+                       or f"{src.title if src else sid}: no car state right now.", False)
             return
         findings, status, self.live = result
         self._show(findings, status, True)

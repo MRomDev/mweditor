@@ -664,6 +664,8 @@ class Source:
       "findings": [Finding, ...]            optional extra findings (e.g. live-only checks)
       "status":   "text"                    optional line shown above the findings
       "live":     True                      a running game: no counters, no fixes
+    An empty "carparts" means no car right now (e.g. the game is not reachable): the window
+    then shows only "status".
     """
 
     def __init__(self, source_id, title, provider, refresh_ms=0):
@@ -671,11 +673,13 @@ class Source:
         self.title = title
         self.provider = provider
         self.refresh_ms = refresh_ms    # >0: the window re-reads it this often while shown
+        self.status = ""                # the provider's last status, also when it had no car
 
     def read(self):
-        """(findings, status, live) or None when the source has nothing now."""
+        """(findings, status, live) or None when the source has no car now (see .status)."""
         state = self.provider()
-        if not state or not isinstance(state.get("carparts"), dict):
+        self.status = (state or {}).get("status", "")
+        if not state or not isinstance(state.get("carparts"), dict) or not state["carparts"]:
             return None
         live = bool(state.get("live", True))
         findings = diagnose(state["carparts"], state.get("savefile"), live=live)
