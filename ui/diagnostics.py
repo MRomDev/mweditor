@@ -601,12 +601,17 @@ def _save_data(r):
                           [Edit(car.key(p.prefix) or p.prefix, "INT", p.number)]))
 
 
+LIVE_SKIP = {"fuel.ingame"}    # hints a live source replaces with real values
+
+
 def diagnose(carparts, savefile=None, live=False):
     """Findings for the loaded carparts.txt data, in the order the game checks them.
     savefile (the loaded savefile.txt data, optional) gives the outside temperature, which
     sharpens the cold-start checks.
     live=True: carparts is a snapshot of the running game in the same key format (see
-    SOURCES below): every part in it exists, so part counters are not checked."""
+    SOURCES below): every part in it exists, so part counters are not checked, and hints
+    about game-only state (mixture) are left to the source, which has the real values.
+    savefile may then be {"WeatherTemp": {"value": engine temperature}}."""
     weather = Car(savefile).number("WeatherTemp") if savefile else None
     r = _Report(Car(carparts, all_loaded=live), weather)
     checks = [_electrics, _starter, _fuel, _combustion, _running]
@@ -617,6 +622,8 @@ def diagnose(carparts, savefile=None, live=False):
     order = {s: i for i, s in enumerate(SEVERITIES)}
     seen, out = set(), []
     for f in sorted(r.items, key=lambda f: (f.step, order[f.severity])):
+        if live and f.id in LIVE_SKIP:
+            continue
         if f.id not in seen:                 # a wire can be checked by two systems
             seen.add(f.id)
             out.append(f)
