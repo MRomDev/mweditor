@@ -421,8 +421,9 @@ def _fuel(r):
                   " down, or take the spark plugs out, to clear it.", ["CarbChamber"], fix)
         elif chamber < low:
             r.add("fuel.dry", "fuel", INFO, "Little fuel in the carburettor",
-                  f"Chamber {chamber:.1f}. {cold} It fills while cranking: crank longer, with"
-                  " the choke on a cold engine.", ["CarbChamber"], fix)
+                  f"Chamber {chamber:.1f}. {cold} In the game each press and release of the gas"
+                  " pedal adds 3 - 4.5; with the choke fully out the mixture is right.",
+                  ["CarbChamber"], fix)
     r.add("fuel.ingame", "fuel", INFO, "In the game: air-fuel mixture",
           "Starting also needs the air-fuel mixture between 10 and 15.1; it changes with the"
           " carburettor setting, choke and temperature while the game runs.")
