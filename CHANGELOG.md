@@ -5,6 +5,12 @@ in About and in the exe's file properties.
 
 ## 1.1 (not released yet)
 
+### Added
+- **Quick Parts Preview** plugin (0.1 Alpha): a picture of the selected car part in a side
+  panel next to its values. The pictures are rendered on your PC from your own game files
+  (Tools > Quick Parts Preview > Generate Previews...; Regenerate, Delete Previews and Open
+  Previews Folder in the same menu). Needs the Corris VIN Viewer plugin.
+
 ### Changed
 - **License: GPL-3.0** instead of CC BY-NC 4.0 (the editor is built on PyQt5, which is
   GPL-3.0). The license text now ships with the program as `LICENSE.txt`. Releases up to
