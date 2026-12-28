@@ -75,6 +75,8 @@ class DiagnosticsDialog(QDialog):
         split.addWidget(self.tree)
         self.detail = QTextBrowser()
         self.detail.setOpenLinks(False)
+        # the themes do not style text views: take the dialog's colours (dark and light)
+        self.detail.setStyleSheet("QTextBrowser { background: transparent; }")
         split.addWidget(self.detail)
         split.setSizes([400, 160])
         lay.addWidget(split, 1)
