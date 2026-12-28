@@ -228,5 +228,33 @@ class DiagnoseTest(unittest.TestCase):
         self.assertEqual(fs[0].system, "electrics")
 
 
+class FixUndoAndSourcesTest(unittest.TestCase):
+    def test_undo_restores_changed_and_new_keys(self):
+        car = running_car()
+        before = {k: dict(v) for k, v in car.items()}
+        fix = D.Fix("t", [D.Edit("WiringBatteryHarness", "bool", False),
+                          D.Edit("BrandNewKey", "float", 1.0)])
+        undo = D.apply_fix(car, fix)
+        self.assertIn("BrandNewKey", car)
+        D.undo_fix(car, undo)
+        self.assertEqual(car, before)
+
+    def test_live_ignores_counters(self):
+        car = running_car()
+        counter = [k for k in car if k.upper() == "CARBATTERY0"][0]
+        car[counter]["value"] = 0           # in a save this battery would not be loaded
+        self.assertEqual(D.will_start(D.diagnose(car)), "no")
+        self.assertNotEqual(D.will_start(D.diagnose(car, live=True)), "no")
+
+    def test_source_adds_plugin_findings(self):
+        extra = D.Finding("live.x", "engine", D.BLOCKER, "Seized", step=1)
+        src = D.Source("t", "T", lambda: {"carparts": running_car(), "findings": [extra]})
+        findings, status, live = src.read()
+        self.assertTrue(live)
+        self.assertIn(extra, findings)
+        self.assertEqual(D.will_start(findings), "no")
+        self.assertIsNone(D.Source("n", "N", lambda: None).read())
+
+
 if __name__ == "__main__":
     unittest.main()

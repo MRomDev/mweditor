@@ -166,10 +166,11 @@ class Car:
     """Read-only view of carparts.txt data ({key: {"type", "value"}}). Keys are matched
     without regard to case, as the game's own keys vary in case between versions."""
 
-    def __init__(self, data):
+    def __init__(self, data, all_loaded=False):
         self.data = data or {}
         self._keys = {k.upper(): k for k in self.data}
         self._parts = {}
+        self.all_loaded = all_loaded    # live snapshot: every part listed exists in the game
 
     def key(self, key):
         """The real key as stored (any case), or None."""
@@ -211,7 +212,7 @@ class Car:
                     continue
                 n = int(m.group(1))
                 base = self._keys[up][:-3]
-                loaded = counter is not None and 1 <= n <= counter
+                loaded = self.all_loaded or (counter is not None and 1 <= n <= counter)
                 out.append(self._part(base, prefix, n, loaded))
         out.sort(key=lambda p: (p.prefix, p.number))
         self._parts[kind] = out
@@ -260,17 +261,31 @@ def _wear_fix(car, part, label="Make it as new (wear 99)"):
 
 
 def apply_fix(data, fix):
-    """Write a Fix into the loaded carparts data (in place). Returns the keys changed."""
-    changed = []
+    """Write a Fix into the loaded carparts data (in place). Returns an undo record for
+    undo_fix(): [(key, previous entry copy or None when the key was new)]."""
+    undo = []
     for e in fix.edits:
         entry = data.get(e.key)
         if isinstance(entry, dict):
+            undo.append((e.key, dict(entry)))
             entry["value"] = e.value
             entry.setdefault("type", e.type)
         else:
+            undo.append((e.key, None))
             data[e.key] = {"value": e.value, "type": e.type}
-        changed.append(e.key)
-    return changed
+    return undo
+
+
+def undo_fix(data, undo):
+    """Put back what apply_fix() changed."""
+    for key, old in reversed(undo):
+        if old is None:
+            data.pop(key, None)
+        elif isinstance(data.get(key), dict):
+            data[key].clear()
+            data[key].update(old)
+        else:
+            data[key] = dict(old)
 
 
 # ------------------------------------------------------------------ checks
@@ -586,13 +601,18 @@ def _save_data(r):
                           [Edit(car.key(p.prefix) or p.prefix, "INT", p.number)]))
 
 
-def diagnose(carparts, savefile=None):
+def diagnose(carparts, savefile=None, live=False):
     """Findings for the loaded carparts.txt data, in the order the game checks them.
     savefile (the loaded savefile.txt data, optional) gives the outside temperature, which
-    sharpens the cold-start checks."""
+    sharpens the cold-start checks.
+    live=True: carparts is a snapshot of the running game in the same key format (see
+    SOURCES below): every part in it exists, so part counters are not checked."""
     weather = Car(savefile).number("WeatherTemp") if savefile else None
-    r = _Report(Car(carparts), weather)
-    for check in (_electrics, _starter, _fuel, _combustion, _running, _save_data):
+    r = _Report(Car(carparts, all_loaded=live), weather)
+    checks = [_electrics, _starter, _fuel, _combustion, _running]
+    if not live:
+        checks.append(_save_data)
+    for check in checks:
         check(r)
     order = {s: i for i, s in enumerate(SEVERITIES)}
     seen, out = set(), []
@@ -611,3 +631,56 @@ def will_start(findings):
     if CHANCE in sev:
         return "maybe"
     return "yes"
+
+
+def save_value_findings(files_data):
+    """The old Issue Report as findings: values in any open file the game can never have
+    (NaN, wear outside 0..100, negative bolts, zero scale; see ui/save_check.py)."""
+    from ui import save_check
+    out = []
+    for fname, key, message in save_check.find_issues(files_data or {}):
+        out.append(Finding(f"value.{fname}.{key}", "save", WARNING, f"{key}: {message}",
+                           f"In {fname}. The game never writes such a value; it can break"
+                           " the object or the whole save.", [key], None, 1000))
+    return out
+
+
+# ------------------------------------------------------------------ other sources of state
+
+class Source:
+    """A provider of car state other than the open save files, registered by a plugin
+    (PluginAPI.register_diagnostics_source). Example: a live snapshot from a game mod.
+
+    provider() returns None while nothing is available, else a dict:
+      "carparts": {key: {"type", "value"}}  the car in carparts.txt key format (required)
+      "savefile": {...}                     optional, for WeatherTemp
+      "findings": [Finding, ...]            optional extra findings (e.g. live-only checks)
+      "status":   "text"                    optional line shown above the findings
+      "live":     True                      a running game: no counters, no fixes
+    """
+
+    def __init__(self, source_id, title, provider, refresh_ms=0):
+        self.id = source_id
+        self.title = title
+        self.provider = provider
+        self.refresh_ms = refresh_ms    # >0: the window re-reads it this often while shown
+
+    def read(self):
+        """(findings, status, live) or None when the source has nothing now."""
+        state = self.provider()
+        if not state or not isinstance(state.get("carparts"), dict):
+            return None
+        live = bool(state.get("live", True))
+        findings = diagnose(state["carparts"], state.get("savefile"), live=live)
+        extra = list(state.get("findings") or [])
+        order = {s: i for i, s in enumerate(SEVERITIES)}
+        findings = sorted(findings + extra, key=lambda f: (f.step, order.get(f.severity, 9)))
+        return findings, state.get("status", ""), live
+
+
+SOURCES = {}
+
+
+def register_source(source):
+    SOURCES[source.id] = source
+    return source

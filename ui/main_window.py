@@ -273,8 +273,9 @@ class MainWindow(QMainWindow):
         self.compare_action.setEnabled(False)
         tools_menu.addAction(self.compare_action)
 
-        self.issue_action = QAction("Issue Report", self)
-        self.issue_action.setStatusTip("List values in the open files the game would not expect")
+        self.issue_action = QAction("Car Diagnostics", self)
+        self.issue_action.setStatusTip(
+            "Will the Corris start, and why not; also values in the open files the game would not expect")
         self.issue_action.triggered.connect(self.show_issue_report)
         self.issue_action.setEnabled(False)
         tools_menu.addAction(self.issue_action)
@@ -684,20 +685,16 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, "Launch game (steam)", f"Could not start Steam:\n{e}")
 
     def show_issue_report(self):
-        """Tools > Issue Report: the save check on all open files, on demand."""
-        files = getattr(self, "files_data", {}) or {}
-        issues = save_check.find_issues(files)
-        if not issues:
-            QMessageBox.information(self, "Issue Report",
-                                    f"No problems found in {len(files)} open file(s).")
-            return
-        box = QMessageBox(self)
-        box.setIcon(QMessageBox.Warning)
-        box.setWindowTitle("Issue Report")
-        box.setText(f"Found {len(issues)} value(s) the game would not expect.")
-        box.setInformativeText(save_check.describe(issues, limit=10))
-        box.setDetailedText(save_check.describe(issues, limit=500))
-        box.exec_()
+        """Tools > Car Diagnostics (replaces the old Issue Report): one window, kept open."""
+        from ui.dialogs.diagnostics_dialog import DiagnosticsDialog
+        dlg = getattr(self, "_diagnostics_dialog", None)
+        if dlg is None:
+            dlg = self._diagnostics_dialog = DiagnosticsDialog(self)
+        else:
+            dlg.refresh()
+        dlg.show()
+        dlg.raise_()
+        dlg.activateWindow()
 
     def report_bug(self):
         from PyQt5.QtCore import QUrl

@@ -17,6 +17,15 @@ A plugin is a folder in  <MWE folder>/plugins/<name>/  with
   theme, on_theme_changed(cb)            "Dark" / "Light"; cb(name) when the user switches
   register_map_provider(p), tiled_map_provider(dir, name), log(msg)
   game_dir, game_data_dir                My Winter Car folder / its mywintercar_Data (or None)
+  diagnose(carparts=None, savefile=None, live=False)   Corris start findings (ui.diagnostics);
+                                         defaults to the open carparts.txt / savefile.txt
+  will_start(findings)                   "yes" / "maybe" / "no"
+  diagnostics                            the ui.diagnostics module (Finding, Fix, Edit,
+                                         severities, apply_fix)
+  register_diagnostics_source(id, title, provider, refresh_ms=0)
+                                         another car state for Tools > Car Diagnostics, e.g. a
+                                         live snapshot from a game mod (see diagnostics.Source)
+  open_diagnostics(source_id=None)       show the Car Diagnostics window
 Plugins can be switched on and off in the "Plugins" menu (applied after a restart; stored
 in mwe.ini). A plugin with heavy libraries ships them in its own folder (see corris_vin).
 
@@ -168,6 +177,48 @@ class PluginAPI:
         """The mywintercar_Data folder, or None."""
         from ui import game_path
         return game_path.data_dir(self.config)
+
+    # --- diagnostics --------------------------------------------------------
+    @property
+    def diagnostics(self):
+        """The ui.diagnostics module: Finding, Fix, Edit, BLOCKER/CHANCE/WARNING/INFO, SYSTEMS,
+        apply_fix(). Plugins build their own findings and menus on it."""
+        from ui import diagnostics
+        return diagnostics
+
+    def diagnose(self, carparts=None, savefile=None, live=False):
+        """Findings for a car (carparts.txt key format). Without arguments: the open save."""
+        if carparts is None:
+            carparts = self.loaded_file("carparts")
+            if savefile is None:
+                savefile = self.loaded_file("savefile")
+        if carparts is None:
+            return []
+        return self.diagnostics.diagnose(carparts, savefile, live=live)
+
+    def will_start(self, findings):
+        return self.diagnostics.will_start(findings)
+
+    def register_diagnostics_source(self, source_id, title, provider, refresh_ms=0):
+        """Offer another car state in Tools > Car Diagnostics ("Car state from" list).
+        provider() -> None or {"carparts": {...}, "savefile": {...}, "findings": [...],
+        "status": "...", "live": True}; see ui.diagnostics.Source. refresh_ms > 0 re-reads
+        it that often while the window shows it."""
+        d = self.diagnostics
+        return d.register_source(d.Source(f"{self.plugin_id}:{source_id}", title, provider,
+                                          refresh_ms))
+
+    def open_diagnostics(self, source_id=None):
+        """Show the Car Diagnostics window, optionally on one of this plugin's sources."""
+        mw = self.main_window
+        mw.show_issue_report()
+        dlg = getattr(mw, "_diagnostics_dialog", None)
+        if dlg is not None and source_id:
+            dlg._fill_sources()
+            i = dlg.source_box.findData(f"{self.plugin_id}:{source_id}")
+            if i >= 0:
+                dlg.source_box.setCurrentIndex(i)
+        return dlg
 
     # --- hooks --------------------------------------------------------------
     def register_map_provider(self, provider, priority=10):

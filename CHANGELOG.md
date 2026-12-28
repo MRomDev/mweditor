@@ -10,6 +10,15 @@ in About and in the exe's file properties.
   panel next to its values. The pictures are rendered on your PC from your own game files
   (Tools > Quick Parts Preview > Generate Previews...; Regenerate, Delete Previews and Open
   Previews Folder in the same menu). Needs the Corris VIN Viewer plugin.
+- **Car Diagnostics** (Tools > Car Diagnostics, replaces Issue Report): says whether the
+  Corris will start and why not, using the game's own start rules (battery and wiring,
+  starter, fuel and carburettor, ignition, cylinders, timing marks, cold weather), grouped by
+  system. Simple causes have an *Apply Fix* button (tighten loose wire bolts, top up fuel,
+  set the carburettor chamber or timing marks) with *Undo Fix*; nothing is written until you
+  save. Impossible values in the open files are still listed here.
+- Plugins can use the diagnostics (`api.diagnose`, `api.will_start`, `api.diagnostics`) and
+  add their own car-state source to the window (`api.register_diagnostics_source`), e.g. a
+  live state from the running game.
 
 ### Changed
 - **License: GPL-3.0** instead of CC BY-NC 4.0 (the editor is built on PyQt5, which is
