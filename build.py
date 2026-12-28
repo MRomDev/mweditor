@@ -128,6 +128,8 @@ def main():
             return [n for n in names if n == "__pycache__" or (top and n == "cache")]
         shutil.copytree(plugins, os.path.join(ROOT, "dist", "mweditor", "plugins"), ignore=skip,
                         dirs_exist_ok=True)
+    # GPL-3.0: the license text goes with every copy of the program
+    shutil.copy2(os.path.join(ROOT, "LICENSE"), os.path.join(ROOT, "dist", "mweditor", "LICENSE.txt"))
     print(f"Build complete: dist\\mweditor\\mweditor.exe - {APP_VERSION} build {build} "
           f"(plugin code in dist\\mweditor\\plugins)")
     return 0

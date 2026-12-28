@@ -25,6 +25,9 @@ class AboutDialog(QDialog):
         credit = QLabel("UI based on MSCEditor by durkhaz")
         credit.setStyleSheet("color: gray;")
         version_layout.addWidget(credit)
+        license_label = QLabel("Licensed under GPL-3.0")
+        license_label.setStyleSheet("color: gray;")
+        version_layout.addWidget(license_label)
         info_layout.addLayout(version_layout)
         info_layout.addStretch()
 

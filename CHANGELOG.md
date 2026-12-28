@@ -3,6 +3,13 @@
 All notable changes to My Winter Editor. The build number is shown in the window title,
 in About and in the exe's file properties.
 
+## 1.1 (not released yet)
+
+### Changed
+- **License: GPL-3.0** instead of CC BY-NC 4.0 (the editor is built on PyQt5, which is
+  GPL-3.0). The license text now ships with the program as `LICENSE.txt`. Releases up to
+  1.0.1 stay under CC BY-NC 4.0.
+
 ## 1.0.1 (2026-12-27)
 
 Changes since **1.0**.

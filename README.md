@@ -47,5 +47,6 @@ The released `MWEditor-*.zip` is built from this repository with PyInstaller (a 
 Features are currently being ported and rewritten. Feel free to submit issues or pull requests, but please note the project structure is still evolving.
 
 ## License
-This project is licensed under the **CC BY-NC 4.0** (Creative Commons Attribution-NonCommercial 4.0 International).
-You are free to share and adapt the code for non-commercial purposes, provided you give appropriate credit. Commercial use is strictly prohibited.
+From version 1.1 this project is licensed under the **GNU General Public License v3.0** (GPL-3.0), see [LICENSE](LICENSE).
+You may use, share and change it; if you distribute a changed version, it must stay under GPL-3.0 with its source code available.
+Releases up to 1.0.1 were published under CC BY-NC 4.0. The editor uses PyQt5, which is itself licensed under GPL-3.0.
