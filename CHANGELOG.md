@@ -16,6 +16,13 @@ in About and in the exe's file properties.
   system. Simple causes have an *Apply Fix* button (tighten loose wire bolts, top up fuel,
   set the carburettor chamber or timing marks) with *Undo Fix*; nothing is written until you
   save. Impossible values in the open files are still listed here.
+- **Corris Live** plugin (0.4 Alpha): Car Diagnostics on the running game, refreshed several
+  times a second. **Start Helper** says the next step while you start the car (key, fuel
+  pump, priming, choke, keep cranking or stop) and sees the starter turn; **Fixing Guide**
+  lists what keeps the car from starting, with a "?" for what to do in the game, and ticks
+  each point off as you fix it. Needs MSCLoader for My Winter Car and the small read-only
+  MWE Live View mod, which Tools > Corris Live > Install Live View Mod... copies into your
+  Mods folder (its source ships with the plugin).
 - Plugins can use the diagnostics (`api.diagnose`, `api.will_start`, `api.diagnostics`) and
   add their own car-state source to the window (`api.register_diagnostics_source`), e.g. a
   live state from the running game, with their own buttons in the window (a button can be

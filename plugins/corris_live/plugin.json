@@ -1,0 +1,8 @@
+{
+  "id": "corris_live",
+  "name": "Corris Live",
+  "version": "0.4 Alpha",
+  "description": "The running game in Car Diagnostics: will the Corris start right now, and why not, refreshed several times a second. Start Helper says the next step while you start the car (it sees the starter turn); Fixing Guide ticks off, live, what keeps the car from starting. Needs MSCLoader for My Winter Car and the MWE Live View mod, which Tools > Corris Live > Install Live View Mod... copies into your Mods folder.",
+  "entry": "plugin.py",
+  "api": 1
+}
