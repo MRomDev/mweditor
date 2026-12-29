@@ -672,7 +672,9 @@ class Source:
         self.id = source_id
         self.title = title
         self.provider = provider
-        self.actions = list(actions or [])    # [(button text, callback(parent window))]
+        # [(button text, callback(window))] or (text, callback, visible(window) -> bool):
+        # a button with visible() is shown only while it returns True (checked every refresh)
+        self.actions = list(actions or [])
         self.refresh_ms = refresh_ms    # >0: the window re-reads it this often while shown
         self.status = ""                # the provider's last status, also when it had no car
 

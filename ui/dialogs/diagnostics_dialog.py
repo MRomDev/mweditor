@@ -56,6 +56,7 @@ class DiagnosticsDialog(QDialog):
         self.actions_row = QHBoxLayout()       # buttons of the selected source (plugins)
         lay.addLayout(self.actions_row)
         self._actions_for = None
+        self._action_buttons = []              # [(button, visible(window) or None)]
 
         self.verdict = QLabel()
         font = QFont(self.verdict.font())
@@ -116,14 +117,17 @@ class DiagnosticsDialog(QDialog):
         if sid == self._actions_for:
             return
         self._actions_for = sid
+        self._action_buttons = []
         while self.actions_row.count():
             w = self.actions_row.takeAt(0).widget()
             if w is not None:
                 w.deleteLater()
-        for text, callback in (src.actions if src else []):
+        for action in (src.actions if src else []):
+            text, callback = action[0], action[1]
             b = QPushButton(text)
             b.clicked.connect(lambda _=False, cb=callback: self._run_action(cb))
             self.actions_row.addWidget(b)
+            self._action_buttons.append((b, action[2] if len(action) > 2 else None))
         if src and src.actions:
             self.actions_row.addStretch(1)
 
@@ -221,6 +225,17 @@ class DiagnosticsDialog(QDialog):
         else:
             self._selected()
         self.undo_btn.setEnabled(bool(self.undo_stack) and not self.live)
+        self._update_actions()
+
+    def _update_actions(self):
+        for button, visible in self._action_buttons:
+            if visible is None:
+                continue
+            try:
+                shown = bool(visible(self))
+            except Exception:       # a plugin's check must never break the window
+                shown = False
+            button.setVisible(shown)
 
     def _selected_finding(self):
         it = self.tree.currentItem()

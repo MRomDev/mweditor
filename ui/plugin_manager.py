@@ -204,7 +204,8 @@ class PluginAPI:
         provider() -> None or {"carparts": {...}, "savefile": {...}, "findings": [...],
         "status": "...", "live": True}; see ui.diagnostics.Source. refresh_ms > 0 re-reads
         it that often while the window shows it. actions: [(button text, callback(window))]
-        shown in the window while this source is selected (e.g. install a game mod)."""
+        shown in the window while this source is selected (e.g. install a game mod); a third
+        item visible(window) -> bool shows the button only while it returns True."""
         d = self.diagnostics
         return d.register_source(d.Source(f"{self.plugin_id}:{source_id}", title, provider,
                                           refresh_ms, actions))
