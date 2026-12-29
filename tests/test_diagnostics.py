@@ -255,6 +255,42 @@ class FixUndoAndSourcesTest(unittest.TestCase):
         self.assertEqual(D.will_start(findings), "no")
         self.assertIsNone(D.Source("n", "N", lambda: None).read())
 
+    def test_loose_bolts_name_the_tool(self):
+        car = running_car()
+        _part(car, "VIN130", 1, bolts=[8, 3, 8], tgh=19.0)         # starter: 3 x 8 mm
+        f = {x.id: x for x in D.diagnose(car)}["bolts.VIN1301"]
+        self.assertEqual(f.severity, D.INFO)                       # TGH >= 1: still bolted
+        self.assertIn("bolt 2 (8 mm, 3 of 8)", f.detail)
+        D.apply_fix(car, f.fix)
+        self.assertEqual(car["VIN1301BLT"]["value"], ["int(8)"] * 3)
+        self.assertEqual(car["VIN1301TGH"]["value"], 24.0)
+        self.assertNotIn("bolts.VIN1301", {x.id for x in D.diagnose(car)})
+
+    def test_unbolted_part_and_alternator_tension(self):
+        car = running_car()
+        _part(car, "VIN113", 1, bolts=[0, 0, 0, 0, 0], tgh=0.0)   # carburettor, 9 mm
+        _part(car, "VIN133", 1, bolts=[8, 5], tgh=8.0)             # alternator: tension bolt
+        f = {x.id: x for x in D.diagnose(car)}
+        self.assertEqual(f["bolts.VIN1131"].severity, D.WARNING)
+        self.assertIn("fall off", f["bolts.VIN1131"].detail)
+        self.assertIn("tension bolt (screwdriver)", f["bolts.VIN1331"].detail)
+        D.apply_fix(car, f["bolts.VIN1331"].fix)
+        self.assertEqual(car["VIN1331TGH"]["value"], 8.0)          # BLT[1] is not in TGH
+
+    def test_bolts_of_removed_parts_and_spare_wheel_ignored(self):
+        car = running_car()
+        _part(car, "VIN130", 2, aid=0, bolts=[0, 0, 0], tgh=0.0)
+        _part(car, "RIM14STEELa0", 1, aid=5, bolts=[0, 0, 0, 0], tgh=8.0)
+        ids = {x.id for x in D.diagnose(car)}
+        self.assertNotIn("bolts.VIN1302", ids)
+        self.assertNotIn("bolts.RIM14STEELa01", ids)
+
+    def test_wire_bolts_name_the_tool(self):
+        car = running_car()
+        _put(car, "WiringBatteryStarterTGH", "FLOAT", 0.0)
+        f = {x.id: x for x in D.diagnose(car)}["wire.WiringBatteryStarter.bolts"]
+        self.assertIn("(1 x 6 mm)", f.detail)
+
 
 if __name__ == "__main__":
     unittest.main()

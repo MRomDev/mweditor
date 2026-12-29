@@ -341,7 +341,13 @@ def howto(f):
         return ("Install the part in its place and tighten all its bolts. A part that mounts on"
                 " another one (for example on the engine block) needs that one installed first.")
     if i.startswith("wire.") and i.endswith(".bolts"):
-        return "Tighten the bolt(s) of this wire with the wrench."
+        return ("Tighten the bolt(s) of this wire with the wrench size in the text (spanner, or a"
+                " socket on the ratchet). Only the exact size turns the bolt.")
+    if i.startswith("bolts."):
+        return ("Take the wrench of the size in the text (spanner, or a socket on the ratchet;"
+                " 'screwdriver' means the screwdriver), point at each loose bolt and scroll the"
+                " mouse wheel until it stops: 8 turns is fully tight. Only the exact size turns"
+                " the bolt. A part with no tight bolt at all is not held and can fall off.")
     if i.startswith("wire."):
         return ("Connect the wire: hold the wiring at its connection point and use it there."
                 " Wires with a bolt also need that bolt tightened.")

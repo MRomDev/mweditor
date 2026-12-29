@@ -16,6 +16,10 @@ in About and in the exe's file properties.
   system. Simple causes have an *Apply Fix* button (tighten loose wire bolts, top up fuel,
   set the carburettor chamber or timing marks) with *Undo Fix*; nothing is written until you
   save. Impossible values in the open files are still listed here.
+  A **Bolts** group lists every installed part whose bolts are not fully tight, with the
+  wrench for each bolt (e.g. *Starter: bolt 2 (8 mm, 3 of 8)*; parts with no tight bolt can
+  fall off) and *Tighten all its bolts*; loose wire bolts name their wrench too. The sizes
+  of all 590 bolts of the Corris parts come from the game's own data.
 - **Corris Live** plugin (0.4 Alpha): Car Diagnostics on the running game, refreshed several
   times a second. **Start Helper** says the next step while you start the car (key, fuel
   pump, priming, choke, keep cranking or stop) and sees the starter turn; **Fixing Guide**

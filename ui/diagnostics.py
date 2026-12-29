@@ -21,6 +21,8 @@ import re
 from dataclasses import dataclass, field
 from typing import List, Optional
 
+from ui import bolt_data
+
 # severities, most serious first
 BLOCKER = "blocker"      # the engine cannot start
 CHANCE = "chance"        # it may fail to start (random or depends on the cold)
@@ -36,6 +38,7 @@ SYSTEMS = {
     "ignition": "Ignition",
     "engine": "Engine",
     "charging": "Charging",
+    "bolts": "Bolts",
     "save": "Save data",
 }
 
@@ -330,8 +333,10 @@ class _Report:
             self.add(f"wire.{wire}", system, BLOCKER, f"Wire not connected: {name}",
                      why, [wire], _wire_fix(car, wire))
         elif bolted and not tight:
+            _key, entry = bolt_data.lookup(wire)
+            tool = f" ({bolt_data.tools_text(entry[2])})" if entry else ""
             self.add(f"wire.{wire}.bolts", system, BLOCKER, f"Wire bolts loose: {name}",
-                     why + " It is connected, but its bolts are not tightened.",
+                     why + f" It is connected, but its bolts{tool} are not tightened.",
                      [wire + "BLT", wire + "TGH"],
                      Fix("Tighten the bolts", _bolts_edits(car, wire, BOLTED_WIRES[wire])))
 
@@ -602,6 +607,62 @@ def _save_data(r):
                           [Edit(car.key(p.prefix) or p.prefix, "INT", p.number)]))
 
 
+def _bolt_ints(v):
+    out = []
+    for x in v if isinstance(v, (list, tuple)) else []:
+        n = _num(re.sub(r"[^0-9.\-]", "", str(x)) or None)
+        out.append(int(n) if n is not None else 0)
+    return out
+
+
+# alternators: BLT[1] is the belt tension bolt, it is not counted in TGH (FINDINGS section 9)
+TENSION_BOLT_PARTS = {"VIN133", "ALTERNATOR0"}
+
+
+def _bolts(r):
+    """Installed parts whose bolts are not all tight, with the tool for each (ui/bolt_data)."""
+    car = r.car
+    r.next_step()
+    for up, key in sorted(car._keys.items()):
+        if not up.endswith("BLT"):
+            continue
+        base = key[:-3]
+        kind_key, entry = bolt_data.lookup(base)
+        if entry is None or kind_key in BOLTED_WIRES:
+            continue                  # the wire checks report wire bolts (BLOCKER)
+        name, has_instance, tools, _other = entry
+        aid = car.number(base + "AID")
+        if not aid or aid <= 0:
+            continue                  # not installed: its bolts do not matter
+        if has_instance and not car.all_loaded:
+            counter = car.number(kind_key)
+            n = base[len(kind_key):]
+            if counter is not None and n.isdigit() and not 1 <= int(n) <= counter:
+                continue              # never loaded (Save data reports it)
+        if name.endswith("Wheel") and aid == 5:
+            continue                  # spare wheel: its nuts are not used (FINDINGS section 9)
+        bolts = _bolt_ints(car.value(key))
+        loose = [i for i, b in enumerate(bolts) if b < FULL_BOLT]
+        if not loose:
+            continue
+        tgh = car.number(base + "TGH", 0) or 0
+        what = ", ".join(f"bolt {i + 1} ({tools[i] if i < len(tools) else '?'}, {bolts[i]} of 8)"
+                         for i in loose)
+        held = tgh >= 1
+        detail = (f"{len(loose)} of {len(bolts)} bolts not fully tight: {what}."
+                  + ("" if held else " The part is not bolted at all, so it can fall off."))
+        if kind_key in TENSION_BOLT_PARTS and loose == [1]:
+            detail = (f"The belt tension bolt ({tools[1] if len(tools) > 1 else '?'}) is"
+                      f" {bolts[1]} of 8: the alternator can still be turned by hand.")
+        edits = [Edit(key, "LIST", [f"int({FULL_BOLT})"] * len(bolts))]
+        counted = len(bolts) - (1 if kind_key in TENSION_BOLT_PARTS else 0)
+        edits.append(Edit(car.key(base + "TGH") or base + "TGH", "FLOAT",
+                          float(FULL_BOLT * max(counted, 1))))
+        r.add(f"bolts.{base}", "bolts", INFO if held else WARNING,
+              f"{name}: {'bolts not fully tight' if held else 'not bolted'}",
+              detail, [key, base + "TGH"], Fix("Tighten all its bolts", edits))
+
+
 LIVE_SKIP = {"fuel.ingame"}    # hints a live source replaces with real values
 
 
@@ -615,7 +676,7 @@ def diagnose(carparts, savefile=None, live=False):
     savefile may then be {"WeatherTemp": {"value": engine temperature}}."""
     weather = Car(savefile).number("WeatherTemp") if savefile else None
     r = _Report(Car(carparts, all_loaded=live), weather)
-    checks = [_electrics, _starter, _fuel, _combustion, _running]
+    checks = [_electrics, _starter, _fuel, _combustion, _running, _bolts]
     if not live:
         checks.append(_save_data)
     for check in checks:
