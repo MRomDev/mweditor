@@ -433,7 +433,8 @@ def _fuel(r):
         if chamber > high:
             r.add("fuel.flooded", "fuel", BLOCKER, "The carburettor is flooded",
                   f"Chamber {chamber:.1f}. {cold} In the game: crank with the throttle fully"
-                  " down, or take the spark plugs out, to clear it.", ["CarbChamber"], fix)
+                  " down (each try takes 1.6 off). Taking the spark plugs out does not help:"
+                  " the game never reaches that step without plugs.", ["CarbChamber"], fix)
         elif chamber < low:
             r.add("fuel.dry", "fuel", INFO, "Little fuel in the carburettor",
                   f"Chamber {chamber:.1f}. {cold} In the game each press and release of the gas"
