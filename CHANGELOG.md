@@ -3,13 +3,24 @@
 All notable changes to My Winter Editor. The build number is shown in the window title,
 in About and in the exe's file properties.
 
-## 1.1 (not released yet)
+## 1.1 (2027-01-02)
+
+Changes since **1.0.1**.
 
 ### Added
-- **Quick Parts Preview** plugin (0.1 Alpha): a picture of the selected car part in a side
-  panel next to its values. The pictures are rendered on your PC from your own game files
-  (Tools > Quick Parts Preview > Generate Previews...; Regenerate, Delete Previews and Open
-  Previews Folder in the same menu). Needs the Corris VIN Viewer plugin.
+- **Part Preview** (Tools > Part Preview): the selected car part in 3D in a side panel next
+  to its values, as the save has it: paint colour and finish (rusty, new, metallic, matte,
+  polished rims...), rust on rusty parts (patches where the game puts them, over the paint colour), and the tyre on a wheel (tread and size). Turn it
+  with the mouse, zoom with the wheel. Built into the editor: no plugin, no pictures to
+  generate first; the models come from the game cache (below), all 231 parts the shops sell.
+  Needs OpenGL 3.3 (the panel says so when the graphics driver lacks it). The part turns
+  every way, over the top and underneath.
+- **Options > 3D**: *Enable 3D Views* (off: no OpenGL at all, Part Preview is not offered and
+  the Corris model is not read from the game) and *Frame Rate Limit* (30 or 60 FPS, 60 by
+  default; the 3D views also draw only when something changes).
+- Info column: wheels show their tyre ("Studded (Nuijapoika)", "No tyre") and its size
+  ("175/75 R14"), and the rim finish (rusty, painted, polished, matte); the keys are named
+  Tyre Type, Tyre Size and Paint Colour.
 - **Car Diagnostics** (Tools > Car Diagnostics, replaces Issue Report): says whether the
   Corris will start and why not, using the game's own start rules (battery and wiring,
   starter, fuel and carburettor, ignition, cylinders, timing marks, cold weather), grouped by
@@ -31,8 +42,39 @@ in About and in the exe's file properties.
   add their own car-state source to the window (`api.register_diagnostics_source`), e.g. a
   live state from the running game, with their own buttons in the window (a button can be
   shown only while it applies).
+- **Game cache** (Options > Game Cache...): MWE reads what its 3D views and bolt positions
+  need from your own copy of My Winter Car by itself, with its own reader of the game files
+  (no UnityPy, numpy or PIL; about 1.5 s for the Corris model, 8x faster than before). It is
+  read once in the background and again only after a game update; the window shows what is
+  cached and can rebuild or delete it. Nothing of the game is shipped or shared.
+  Plugins share it (`api.game_cache`, `api.game_cache_ensure`) instead of each reading the
+  game on its own. Test builds compare every object the reader reads with UnityPy and log
+  any difference (`crosscheck.log` in the cache folder). The window shows how much disk each
+  part of the cache takes.
 
 ### Changed
+- The list groups parts: a kind with its count (*14" Wheel (SLX) [8]*, *Alternator [8]*) opens
+  into its instances (*14" Wheel (SLX) 01*, ...); click an instance for its values as before.
+  Variants the game counts together (*Bootlid (Standard)*, *Bootlid (GT)*, *Grille (SLX)*,
+  bucket seats...) get a group of their own too.
+  The search shows matching instances under their kind, opened. Items keep their values
+  together: *Juice Concentrate 10* shows its position and what it contains (juice, kilju,
+  sweetness, yeast...) in one table.
+- The main window opens at 1320 x 660 the first time (smaller on small screens) and remembers its size,
+  position, the split between the list and the entries (now a handle you can drag) and the
+  side panels. The Key column no longer takes the width from Value and Info (long keys are
+  shortened, the whole key is in the tooltip).
+- Info column: the paint type of body parts now follows the game's own list (0 Rusty,
+  1 Overspray, 2 New paint, 3 Metallic, 4 Matte, ...); it used to show wrong names.
+- **Corris VIN Viewer** plugin 1.1: drawn by the editor's own 3D engine from the game cache,
+  so it needs no libraries of its own (the plugin is a few files instead of ~500 MB) and opens
+  in under a second. Besides the car as its VIN describes it, it shows the car **as the save
+  has it**: missing parts as red outlines, loose bolts and unconnected wires in colour, and the
+  Car Diagnostics findings of the open save listed next to the VIN plate and marked in 3D. It
+  follows the save as you edit it. Turns every way like Part Preview.
+- Downloads: the editor and each plugin are separate zips (*MWEditor-1.1.zip*,
+  *MWE-Plugin-Corris-VIN-Viewer-1.1.zip*, ...); unzip the plugins you want into the editor's
+  folder.
 - **License: GPL-3.0** instead of CC BY-NC 4.0 (the editor is built on PyQt5, which is
   GPL-3.0). The license text now ships with the program as `LICENSE.txt`. Releases up to
   1.0.1 stay under CC BY-NC 4.0.
