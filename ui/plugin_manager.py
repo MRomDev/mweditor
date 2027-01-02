@@ -178,6 +178,24 @@ class PluginAPI:
         from ui import game_path
         return game_path.data_dir(self.config)
 
+    @property
+    def game_cache(self):
+        """game_cache.manager.CacheManager: data MWE reads from the user's game files, in one
+        place for all plugins (products "corris": the Corris model, "parts": bolts, install
+        points, spawners, wiring). get(name) -> folder if fresh, else None (never blocks)."""
+        return self.main_window.game_cache.manager()
+
+    @property
+    def three_d_enabled(self):
+        """False when the user turned 3D off (Options > 3D): then make no OpenGL view."""
+        from ui import three_d
+        return three_d.enabled(self.config)
+
+    def game_cache_ensure(self, names, callback):
+        """Build the products if needed, in the background; callback({name: folder} | None,
+        error text | None) runs in the GUI thread (at once when they are fresh)."""
+        self.main_window.game_cache.ensure([names] if isinstance(names, str) else names, callback)
+
     # --- diagnostics --------------------------------------------------------
     @property
     def diagnostics(self):
