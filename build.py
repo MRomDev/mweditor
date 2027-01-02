@@ -11,9 +11,13 @@
                                only in test builds); release builds never do
     python build.py --ci       a release built by GitHub Actions (.github/workflows/release.yml):
                                the build number already in build_number.txt, nothing counted up,
-                               so the tagged commit ("Build N (release X)") gives the same number
-    --skip-plugin ID           no zip for that plugin (repeatable), e.g. hd_map on the CI: its
-                               map tiles are not in the repository
+                               so the tagged commit ("Build N (release X)") gives the same number;
+                               no zip for plugins marked "release": "local" in their plugin.json
+                               (part of them is not in the repository, e.g. the HD Map tiles):
+                               the workflow takes their zip from the latest published release
+    python build.py --local-plugin-zips
+                               only print the zip names of those plugins (for the workflow)
+    --skip-plugin ID           no zip for that plugin (repeatable)
 
 Every run takes the next number from build_number.txt (kept in git, so the count goes on
 on any machine), writes it into ui/build_info.py (read by ui/version.py: About, window
@@ -106,6 +110,11 @@ def windows_version_info(app_name, version, build):
 
 
 def main():
+    if "--local-plugin-zips" in sys.argv:
+        for pid, src in plugin_dirs():
+            if plugin_meta(src).get("release") == "local":
+                print(plugin_zip_name(pid, src))
+        return 0
     dry = "--dry-run" in sys.argv
     test = "--test" in sys.argv
     ci = "--ci" in sys.argv
@@ -171,9 +180,11 @@ def main():
         if pid in skip:
             print(f"  (no zip for plugin {pid}: --skip-plugin)")
             continue
-        meta = json.load(open(os.path.join(src, "plugin.json"), encoding="utf-8"))
-        name = f"MWE-Plugin-{_dashed(meta.get('name', pid))}-{_dashed(meta.get('version', '0'))}.zip"
-        made.append(make_zip(src, f"plugins/{pid}/", os.path.join(out, name),
+        if ci and plugin_meta(src).get("release") == "local":
+            print(f"  (no zip for plugin {pid}: packed locally, the workflow takes "
+                  f"{plugin_zip_name(pid, src)} from the latest release)")
+            continue
+        made.append(make_zip(src, f"plugins/{pid}/", os.path.join(out, plugin_zip_name(pid, src)),
                              extra={f"plugins/{pid}/LICENSE.txt": os.path.join(ROOT, "LICENSE")}))
     print(f"Build complete: {APP_VERSION} build {build}")
     for path, files in made:
@@ -189,6 +200,17 @@ def plugin_dirs():
         return []
     return [(d, os.path.join(root, d)) for d in sorted(os.listdir(root))
             if os.path.isfile(os.path.join(root, d, "plugin.json"))]
+
+
+def plugin_meta(src):
+    with open(os.path.join(src, "plugin.json"), encoding="utf-8") as f:
+        return json.load(f)
+
+
+def plugin_zip_name(pid, src):
+    """MWE-Plugin-<name>-<version>.zip"""
+    meta = plugin_meta(src)
+    return f"MWE-Plugin-{_dashed(meta.get('name', pid))}-{_dashed(meta.get('version', '0'))}.zip"
 
 
 def _skip_plugin_files(folder, names):

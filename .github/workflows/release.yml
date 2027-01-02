@@ -5,8 +5,10 @@
 # requirements-build.txt and the zips go to a DRAFT release, to be checked and published by
 # hand. "Run workflow" (manual) builds the chosen branch and keeps the zips as an artifact only.
 #
-# Not built here: the HD Map plugin zip (its map tiles are not in the repository) and the
-# Corris Live game mod DLL (needs the game's own DLLs); both are packed locally.
+# Plugins marked "release": "local" in their plugin.json (HD Map: its map tiles are not in the
+# repository) are packed locally; their zip is taken from the latest published release, so a
+# new version of such a plugin is uploaded by hand once and then carried on. The Corris Live
+# game mod DLL needs the game's own DLLs: it is built locally and committed with its source.
 #
 # Code signing (planned, see README): a SignPath step goes between "Build" and "Smoke test",
 # signing dist/mweditor/mweditor.exe only; the zips are then made again from the signed exe.
@@ -47,7 +49,7 @@ jobs:
           print("version", APP_VERSION)
 
       - name: Build
-        run: python build.py --ci --skip-plugin hd_map
+        run: python build.py --ci
 
       - name: Smoke test (the exe starts and keeps running)
         shell: pwsh
@@ -57,6 +59,21 @@ jobs:
           if ($p.HasExited) { throw "mweditor.exe exited early (code $($p.ExitCode))" }
           Stop-Process -Id $p.Id -Force
           Write-Host "mweditor.exe ran for 15 s"
+
+      - name: Take the locally packed plugins from the latest release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          foreach ($zip in (python build.py --local-plugin-zips)) {
+            gh release download --pattern $zip --dir release
+            if ($LASTEXITCODE -ne 0) {
+              Write-Host "::warning::$zip is not in the latest release: upload it by hand"
+            } else {
+              Write-Host "$zip taken from the latest release"
+            }
+          }
+          $global:LASTEXITCODE = 0
 
       - name: Keep the zips as an artifact
         uses: actions/upload-artifact@v4
