@@ -3,6 +3,18 @@
 All notable changes to My Winter Editor. The build number is shown in the window title,
 in About and in the exe's file properties.
 
+## 1.1.1 (2027-01-02)
+
+Changes since **1.1**.
+
+### Added
+- *? > Nexus Mods Page* opens the editor's page on Nexus Mods.
+
+### Fixed
+- Search: typing in the search field showed an error ("KeyError") for almost every letter and
+  left the list incomplete; it came from the groups of part variants added in 1.1
+  (GitHub issue #1).
+
 ## 1.1 (2027-01-02)
 
 Changes since **1.0.1**.

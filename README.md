@@ -4,6 +4,7 @@
 
 > **Note:** This project is in a very early stage of development. Many features are partially implemented or currently disabled. Use with caution and always backup your save files!
 
+Download: [GitHub releases](https://github.com/MRomDev/mweditor/releases/latest) or [Nexus Mods](https://www.nexusmods.com/mywintercar/mods/3920).
 What changed in each version: [CHANGELOG.md](CHANGELOG.md)
 
 ## Overview

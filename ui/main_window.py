@@ -447,6 +447,11 @@ class MainWindow(QMainWindow):
         bug_action.triggered.connect(self.report_bug)
         help_menu.addAction(bug_action)
 
+        nexus_action = QAction("Nexus Mods Page", self)
+        nexus_action.setStatusTip("Open the editor's page on Nexus Mods")
+        nexus_action.triggered.connect(self.open_nexus_page)
+        help_menu.addAction(nexus_action)
+
         check_updates_action = QAction("Check for Updates...", self)
         check_updates_action.triggered.connect(lambda: self.check_for_updates(manual=True))
         help_menu.addAction(check_updates_action)
@@ -817,6 +822,12 @@ class MainWindow(QMainWindow):
         from ui.version import ISSUES_URL
         QDesktopServices.openUrl(QUrl(ISSUES_URL))
 
+    def open_nexus_page(self):
+        from PyQt5.QtCore import QUrl
+        from PyQt5.QtGui import QDesktopServices
+        from ui.version import NEXUS_URL
+        QDesktopServices.openUrl(QUrl(NEXUS_URL))
+
     def open_backups_folder(self):
         paths = list(self.file_paths.values()) if getattr(self, "file_paths", None) else []
         if not paths:
@@ -879,7 +890,8 @@ class MainWindow(QMainWindow):
                 self.object_list.add_group(name, kids, expanded=True)
                 continue
             # no name matches: single values whose key or name matches, as rows of their own
-            for n in [name] + instances:
+            # (a made-up kind row of variants without a counter is no entry: only its instances)
+            for n in ([name] if name in self.dataNavigator else []) + instances:
                 for entry in entry_hits(n):
                     self.object_list.addItem(entry)
 
