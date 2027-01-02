@@ -1,55 +1,31 @@
-r"""Corris VIN Viewer plugin: shows the Corris built to the save's VIN in 3D.
+r"""Corris VIN Viewer plugin: the Corris in 3D, as the save's VIN describes it or as the save has it.
 
-Folder layout (made by corris_vin/make_mwe_plugin.py):
+Folder layout:
   plugin.json, plugin.py
-  corris_vin/     the viewer package (copied from the corris_vin project)
-  lib/            its dependencies (vtk, pyvista, numpy, UnityPy, ...) for MWE's Python version
-  stdlib.zip, stdlib_dlls/   standard-library modules the frozen mweditor.exe left out
+  corris_vin/     vin.py (the VIN plate: decoding, the car it describes, the museum checklist)
+                  widget.py (the window's contents)
 
-The game model is extracted once from mywintercar_Data (read-only) into
-%LOCALAPPDATA%\MyWinterEditor\corris_vin and never shipped with the plugin.
+Everything else comes from the editor: its 3D engine (mwe3d), its game cache (the Corris model
+and the part data read from the user's own game files; nothing of the game is shipped) and the
+open save with its Car Diagnostics.
 """
-import importlib.util
 import os
 import re
 import sys
 import traceback
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-CACHE_DIR = os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"),
-                         "MyWinterEditor", "corris_vin")
 
 _api = None
 _window = None
 
 
-def _setup_paths():
-    for p in (os.path.join(HERE, "lib"), HERE):
-        if os.path.isdir(p) and p not in sys.path:
-            sys.path.insert(0, p)
-    if getattr(sys, "frozen", False):
-        # stdlib modules PyInstaller did not bundle; bundled ones still win (frozen importer first)
-        for p in (os.path.join(HERE, "stdlib.zip"), os.path.join(HERE, "stdlib_dlls")):
-            if os.path.exists(p) and p not in sys.path:
-                sys.path.append(p)
-    os.environ.setdefault("QT_API", "pyqt5")
-    os.environ.setdefault("CORRIS_VIN_CACHE", CACHE_DIR)
-
-
-def _missing_deps():
-    have = lambda mod: importlib.util.find_spec(mod) is not None
-    missing = [m for m in ("numpy", "PIL", "UnityPy") if not have(m)]
-    # renderer: OpenGL (moderngl, the default build) or the old VTK one
-    if not have("moderngl") and not all(have(m) for m in ("pyvista", "pyvistaqt", "vtkmodules")):
-        missing.append("moderngl")
-    return missing
-
-
 def register(api):
     global _api
     _api = api
-    _setup_paths()
-    api.add_menu_action("VIN Viewer (3D, Alpha)", open_viewer, menu="Tools/Corris")
+    if HERE not in sys.path:
+        sys.path.insert(0, HERE)
+    api.add_menu_action("VIN Viewer (3D)", open_viewer, menu="Tools/Corris")
     api.on_files_changed(_files_changed)
     api.on_theme_changed(_theme_changed)
 
@@ -79,98 +55,62 @@ def vin_from_editor():
 
 
 def _vin_source():
+    from corris_vin import vin as V
     vin = vin_from_editor()
     if vin is not None:
-        from corris_vin import vin as V
         missing = [f for f in V.FIELDS if f not in vin]
         if missing:
             raise V.VinError("The VIN in the open carparts.txt is incomplete, missing: "
                              + ", ".join(missing))
         return {f: vin[f] for f in V.FIELDS}
-    from corris_vin import vin as V
     return V.read_vin_from_save()      # nothing open in the editor: the game's own save
 
 
 def _files_changed():
     if _window is None or not _window.isVisible():
         return          # a hidden viewer catches up when it is shown again
-    vin = vin_from_editor()
     viewer = _window.viewer
-    if not vin:
-        return
-    shown = viewer.spec.vin if viewer.spec is not None else {}
-    if any(shown.get(k) != v for k, v in vin.items() if k in shown) or not shown:
+    vin = vin_from_editor()
+    if vin and (viewer.fields is None or any(viewer.fields.get(k) != v for k, v in vin.items())):
         viewer.load_from_save()
+    else:
+        viewer.refresh()                 # same car, other state (parts, bolts, wires)
 
 
 # ------------------------------------------------------------------ window
 
-def _ensure_cache(parent):
-    from PyQt5 import QtCore, QtWidgets
-    from corris_vin.paths import find_game_data
-    if os.path.isfile(os.path.join(CACHE_DIR, "scene.json")):
-        return True
-    # the editor's game folder (Options > Game Folder...) first, then the plugin's own search
-    from pathlib import Path
-    data = Path(_api.game_data_dir) if _api is not None and getattr(_api, "game_data_dir", None) else None
-    if data is None or not (data / "level2").exists():
-        data = find_game_data()
-    if data is None:
-        d = QtWidgets.QFileDialog.getExistingDirectory(
-            parent, "Select the mywintercar_Data folder of My Winter Car")
-        if not d:
-            return False
-        from pathlib import Path
-        data = Path(d)
-    dlg = QtWidgets.QProgressDialog("Extracting the Corris model from the game files...",
-                                    None, 0, 0, parent)
-    dlg.setWindowTitle("Corris VIN Viewer (Alpha) - first start")
-    dlg.setWindowModality(QtCore.Qt.ApplicationModal)
-    dlg.setMinimumDuration(0)
-    dlg.show()
-    QtWidgets.QApplication.processEvents()
-    try:
-        from corris_vin.extract import extract
-        from pathlib import Path
-        extract(data, Path(CACHE_DIR),
-                log=lambda m: (dlg.setLabelText(str(m).strip()[:120]),
-                               QtWidgets.QApplication.processEvents()))
-    except Exception as e:
-        dlg.close()
-        QtWidgets.QMessageBox.critical(parent, "Corris VIN Viewer",
-                                       f"Could not extract the model from\n{data}\n\n{e}")
-        return False
-    dlg.close()
-    return True
-
-
 def open_viewer():
-    global _window
-    from PyQt5 import QtCore, QtWidgets
+    from PyQt5 import QtWidgets
     mw = _api.main_window
+    if not getattr(_api, "three_d_enabled", True):
+        QtWidgets.QMessageBox.information(mw, "Corris VIN Viewer",
+                                          "3D views are turned off (Options > 3D > Enable 3D Views).")
+        return
     if _window is not None:          # closed earlier in this session: just show it again
         _window.showNormal()
         _window.raise_()
         _window.activateWindow()
         _files_changed()
         return
-    missing = _missing_deps()
-    if missing:
-        QtWidgets.QMessageBox.warning(
-            mw, "Corris VIN Viewer",
-            "The plugin's libraries are missing (" + ", ".join(missing) + ").\n\n"
-            "Rebuild the plugin folder with corris_vin/make_mwe_plugin.py.")
+    # the model comes from the editor's game cache, built in the background if needed
+    _api.game_cache_ensure(["corris", "parts"], _open_with)
+
+
+def _open_with(folders, error):
+    global _window
+    from PyQt5 import QtCore, QtWidgets
+    mw = _api.main_window
+    if error:
+        QtWidgets.QMessageBox.warning(mw, "Corris VIN Viewer", f"Could not read the game files:\n\n{error}")
         return
     QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.WaitCursor)
     try:
         from corris_vin import vin as V
-        V.set_language("en")          # MWE is English; the standalone app stays Ukrainian
-        if not _ensure_cache(mw):
-            return
+        V.set_language("en")
         from corris_vin.widget import CorrisViewerWidget
         win = _make_window_class()(mw)
-        win.setWindowTitle("Corris VIN Viewer (Alpha)")
-        win.viewer = CorrisViewerWidget(win, theme=_viewer_theme())
+        win.setWindowTitle("Corris VIN Viewer")
+        win.viewer = CorrisViewerWidget(_api, folders["corris"], folders["parts"], win, theme=_viewer_theme())
         win.viewer.vin_source = _vin_source
         win.setCentralWidget(win.viewer)
         win.resize(1400, 850)

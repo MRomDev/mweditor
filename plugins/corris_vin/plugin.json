@@ -1,9 +1,12 @@
 {
   "id": "corris_vin",
   "name": "Corris VIN Viewer",
-  "version": "1.0 Alpha",
-  "description": "Tools > Corris > VIN Viewer (3D): the Corris built exactly to the VIN of the open save, with the museum inspection checklist. 3D model is extracted from your game files on first use.",
+  "version": "1.1",
+  "description": "Tools > Corris > VIN Viewer (3D): the Corris of the open save, as its VIN describes it or as the save has it (missing parts, loose bolts and wires, Car Diagnostics findings marked in 3D), with the museum inspection checklist. Uses the editor's 3D engine and game cache: nothing extra to install.",
   "entry": "plugin.py",
   "api": 1,
-  "requires": ["game_path", "vin_save"]
+  "requires": [
+    "game_path",
+    "vin_save"
+  ]
 }
