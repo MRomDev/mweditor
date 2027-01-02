@@ -3,6 +3,13 @@
 All notable changes to My Winter Editor. The build number is shown in the window title,
 in About and in the exe's file properties.
 
+## Not released yet
+
+### Changed
+- Releases are built by GitHub Actions from the tagged source code, with the same tool
+  versions every time (`requirements-build.txt`). The README says which connections the
+  editor makes (only the update check, which can be turned off).
+
 ## 1.1.1 (2027-01-02)
 
 Changes since **1.1**.

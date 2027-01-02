@@ -46,6 +46,21 @@ The released `MWEditor-*.zip` is built from this repository with PyInstaller (a 
 3. Each build gets the next build number from `build_number.txt`; the window title and
    About show it.
 
+Releases are also built by GitHub Actions (`.github/workflows/release.yml`): pushing a tag
+`v<version>` builds the tagged commit on Windows with the versions in
+`requirements-build.txt` (`python build.py --ci`, which keeps the build number of that commit)
+and attaches the zips to a draft release. The HD Map plugin is packed locally, because its
+map tiles are not in the repository; the Corris Live game mod (`MWELiveView.dll`) is built
+locally too, because it needs the game's own DLLs (its source is in `plugins/corris_live`).
+
+## Privacy
+The editor sends nothing about you or your saves anywhere. The only connections it makes:
+- *Options > Check For Updates* (on by default): shortly after start it asks the public
+  GitHub API for the list of releases of this repository, with no ids or personal data.
+  Turn the option off and the editor makes no connection at all.
+- The Corris Live plugin talks only to its game mod on the same PC (127.0.0.1).
+- Links in the *?* menu open in your browser only when you click them.
+
 ## Contributing
 Features are currently being ported and rewritten. Feel free to submit issues or pull requests, but please note the project structure is still evolving.
 

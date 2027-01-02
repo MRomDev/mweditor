@@ -35,6 +35,7 @@ venv/
 
 # Data Files
 *.txt
+!requirements-build.txt
 
 # Ink files
 *.ink

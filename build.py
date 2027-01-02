@@ -9,6 +9,11 @@
                                TEST_BUILD = True in ui/build_info.py, which turns on the game
                                cache's cross-check of MWE's Unity reader against UnityPy (bundled
                                only in test builds); release builds never do
+    python build.py --ci       a release built by GitHub Actions (.github/workflows/release.yml):
+                               the build number already in build_number.txt, nothing counted up,
+                               so the tagged commit ("Build N (release X)") gives the same number
+    --skip-plugin ID           no zip for that plugin (repeatable), e.g. hd_map on the CI: its
+                               map tiles are not in the repository
 
 Every run takes the next number from build_number.txt (kept in git, so the count goes on
 on any machine), writes it into ui/build_info.py (read by ui/version.py: About, window
@@ -36,13 +41,21 @@ ICON = os.path.join(ROOT, "assets", "mweditor.ico")
 sys.path.insert(0, ROOT)
 
 
-def next_build_number():
+def current_build_number():
     try:
         with open(COUNTER, encoding="utf-8") as f:
-            n = int(f.read().strip() or 0)
+            return int(f.read().strip() or 0)
     except FileNotFoundError:
-        n = 0
-    return n + 1
+        return 0
+
+
+def next_build_number():
+    return current_build_number() + 1
+
+
+def skipped_plugins(argv):
+    """IDs after each --skip-plugin."""
+    return {argv[i + 1] for i, a in enumerate(argv[:-1]) if a == "--skip-plugin"}
 
 
 def git_commit():
@@ -95,19 +108,25 @@ def windows_version_info(app_name, version, build):
 def main():
     dry = "--dry-run" in sys.argv
     test = "--test" in sys.argv
+    ci = "--ci" in sys.argv
+    skip = skipped_plugins(sys.argv)
     from ui.version import APP_NAME, APP_VERSION
-    build = next_build_number()
+    build = current_build_number() if ci else next_build_number()
+    if ci and build <= 0:
+        print("--ci needs the release's build number in build_number.txt")
+        return 1
     date = datetime.date.today().isoformat()
     commit = git_commit()
     print(f"{APP_NAME} {APP_VERSION} build {build} ({date}{', ' + commit if commit else ''})"
-          f"{' - TEST BUILD' if test else ''}")
+          f"{' - TEST BUILD' if test else ''}{' - CI' if ci else ''}")
     info = ('"""Written by build.py for each build - do not edit, not kept in git."""\n\n'
             f"BUILD = {build}\nBUILD_DATE = {date!r}\nBUILD_COMMIT = {commit!r}\nTEST_BUILD = {test!r}\n")
     if dry:
         print("would write:", COUNTER, BUILD_INFO, VERSION_FILE, "| icon:", ICON if os.path.isfile(ICON) else "none")
         return 0
 
-    write_text(COUNTER, f"{build}\n")             # the number is taken now, even if the build fails
+    if not ci:
+        write_text(COUNTER, f"{build}\n")         # the number is taken now, even if the build fails
     write_text(BUILD_INFO, info)
     for d in ("build", "dist"):
         shutil.rmtree(os.path.join(ROOT, d), ignore_errors=True)
@@ -149,6 +168,9 @@ def main():
     made = [make_zip(os.path.join(ROOT, "dist", "mweditor"), "",
                      os.path.join(out, f"MWEditor-{APP_VERSION}.zip"))]
     for pid, src in plugin_dirs():
+        if pid in skip:
+            print(f"  (no zip for plugin {pid}: --skip-plugin)")
+            continue
         meta = json.load(open(os.path.join(src, "plugin.json"), encoding="utf-8"))
         name = f"MWE-Plugin-{_dashed(meta.get('name', pid))}-{_dashed(meta.get('version', '0'))}.zip"
         made.append(make_zip(src, f"plugins/{pid}/", os.path.join(out, name),

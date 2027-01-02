@@ -1,0 +1,82 @@
+# Release build of My Winter Editor.
+#
+# Push a tag v<version> (the commit "Build N (release <version>)", with ui/version.py and
+# build_number.txt already set): the tagged source is built on Windows with the versions in
+# requirements-build.txt and the zips go to a DRAFT release, to be checked and published by
+# hand. "Run workflow" (manual) builds the chosen branch and keeps the zips as an artifact only.
+#
+# Not built here: the HD Map plugin zip (its map tiles are not in the repository) and the
+# Corris Live game mod DLL (needs the game's own DLLs); both are packed locally.
+#
+# Code signing (planned, see README): a SignPath step goes between "Build" and "Smoke test",
+# signing dist/mweditor/mweditor.exe only; the zips are then made again from the signed exe.
+
+name: Release build
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write          # create the draft release and upload its files
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Install the build tools
+        run: python -m pip install -r requirements-build.txt
+
+      - name: Check that the tag matches the version
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: python
+        run: |
+          import os, sys
+          sys.path.insert(0, ".")
+          from ui.version import APP_VERSION
+          tag = os.environ["GITHUB_REF_NAME"]
+          if tag != "v" + APP_VERSION:
+              sys.exit(f"tag {tag} but ui/version.py says {APP_VERSION}")
+          print("version", APP_VERSION)
+
+      - name: Build
+        run: python build.py --ci --skip-plugin hd_map
+
+      - name: Smoke test (the exe starts and keeps running)
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath dist\mweditor\mweditor.exe -PassThru
+          Start-Sleep -Seconds 15
+          if ($p.HasExited) { throw "mweditor.exe exited early (code $($p.ExitCode))" }
+          Stop-Process -Id $p.Id -Force
+          Write-Host "mweditor.exe ran for 15 s"
+
+      - name: Keep the zips as an artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ github.ref_name }}
+          path: release/*.zip
+          if-no-files-found: error
+
+      - name: Draft release with the zips
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python -c "import re,sys; v=sys.argv[1][1:]; s=open('CHANGELOG.md',encoding='utf-8').read(); m=re.search(r'^## '+re.escape(v)+r' \(.*?\n(.*?)(?=^## )', s, re.S|re.M); open('notes.md','w',encoding='utf-8').write(m.group(1).strip() if m else 'See CHANGELOG.md')" "$env:GITHUB_REF_NAME"
+          $files = Get-ChildItem release\*.zip | ForEach-Object { $_.FullName }
+          gh release view $env:GITHUB_REF_NAME *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $env:GITHUB_REF_NAME @files --clobber
+          } else {
+            $v = $env:GITHUB_REF_NAME.Substring(1)
+            gh release create $env:GITHUB_REF_NAME @files --draft --title "My Winter Editor $v" --notes-file notes.md
+          }
