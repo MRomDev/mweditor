@@ -39,7 +39,9 @@ The released `MWEditor-*.zip` is built from this repository with PyInstaller (a 
    ```
    `build.bat` runs `build.py`: it writes the version and build number, then calls
    PyInstaller with the icon and the map files. The result is the folder `dist\mweditor`
-   (`mweditor.exe`, `_internal` and the plugin code in `plugins`).
+   (`mweditor.exe` and `_internal`) and the downloads in `release`: `MWEditor-<version>.zip`
+   (the editor alone) and one `MWE-Plugin-<name>-<version>.zip` per plugin in `plugins`.
+   `python build.py --test` makes a test build instead, with the plugins next to the exe.
 3. Each build gets the next build number from `build_number.txt`; the window title and
    About show it.
 

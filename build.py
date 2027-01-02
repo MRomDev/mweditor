@@ -1,7 +1,14 @@
 """Build My Winter Editor (a folder: mweditor.exe + _internal) with a growing build number.
 
-    python build.py            next build number, then PyInstaller (what build.bat runs)
+    python build.py            a release: next build number, PyInstaller (what build.bat runs),
+                               then the downloads in release/: MWEditor-<version>.zip (the
+                               editor alone) and MWE-Plugin-<name>-<version>.zip for each plugin
+                               (plugins/<id>/..., unzipped into the editor's folder)
     python build.py --dry-run  only show the number and files it would write
+    python build.py --test     a test build: the plugins next to the exe, no zips, and
+                               TEST_BUILD = True in ui/build_info.py, which turns on the game
+                               cache's cross-check of MWE's Unity reader against UnityPy (bundled
+                               only in test builds); release builds never do
 
 Every run takes the next number from build_number.txt (kept in git, so the count goes on
 on any machine), writes it into ui/build_info.py (read by ui/version.py: About, window
@@ -14,7 +21,9 @@ temp folder on every start, which antivirus heuristics often flag.
 
 import datetime
 import os
+import json
 import shutil
+import zipfile
 import subprocess
 import sys
 
@@ -85,13 +94,15 @@ def windows_version_info(app_name, version, build):
 
 def main():
     dry = "--dry-run" in sys.argv
+    test = "--test" in sys.argv
     from ui.version import APP_NAME, APP_VERSION
     build = next_build_number()
     date = datetime.date.today().isoformat()
     commit = git_commit()
-    print(f"{APP_NAME} {APP_VERSION} build {build} ({date}{', ' + commit if commit else ''})")
+    print(f"{APP_NAME} {APP_VERSION} build {build} ({date}{', ' + commit if commit else ''})"
+          f"{' - TEST BUILD' if test else ''}")
     info = ('"""Written by build.py for each build - do not edit, not kept in git."""\n\n'
-            f"BUILD = {build}\nBUILD_DATE = {date!r}\nBUILD_COMMIT = {commit!r}\n")
+            f"BUILD = {build}\nBUILD_DATE = {date!r}\nBUILD_COMMIT = {commit!r}\nTEST_BUILD = {test!r}\n")
     if dry:
         print("would write:", COUNTER, BUILD_INFO, VERSION_FILE, "| icon:", ICON if os.path.isfile(ICON) else "none")
         return 0
@@ -110,6 +121,10 @@ def main():
     # Without ctypes.util the Corris VIN Viewer (moderngl) cannot open its 3D view.
     for mod in ("ctypes.util", "ctypes.wintypes"):
         cmd += ["--hidden-import", mod]
+    if not test:
+        # UnityPy is only for the test builds' cross-check (unity_reader/crosscheck.py imports it
+        # when present); without this a release would carry it with numpy, PIL, matplotlib...
+        cmd += ["--exclude-module", "UnityPy"]
     if os.path.isfile(ICON):
         cmd += ["--icon", ICON, "--add-data", f"{ICON};assets"]
     cmd.append("mweditor.py")
@@ -118,21 +133,68 @@ def main():
     if rc != 0:
         print(f"BUILD FAILED (build number {build} is used up)")
         return rc
-    if os.path.isdir(os.path.join(ROOT, "plugins")):
-        plugins = os.path.join(ROOT, "plugins")
-
-        def skip(folder, names):
-            # no __pycache__; no plugins/<id>/cache: data extracted from the user's own game
-            # files (e.g. the Corris model) must not be shipped
-            top = os.path.dirname(os.path.abspath(folder)) == plugins
-            return [n for n in names if n == "__pycache__" or (top and n == "cache")]
-        shutil.copytree(plugins, os.path.join(ROOT, "dist", "mweditor", "plugins"), ignore=skip,
-                        dirs_exist_ok=True)
     # GPL-3.0: the license text goes with every copy of the program
     shutil.copy2(os.path.join(ROOT, "LICENSE"), os.path.join(ROOT, "dist", "mweditor", "LICENSE.txt"))
-    print(f"Build complete: dist\\mweditor\\mweditor.exe - {APP_VERSION} build {build} "
-          f"(plugin code in dist\\mweditor\\plugins)")
+    if test:
+        # test builds: the plugins next to the exe, ready to try
+        for pid, src in plugin_dirs():
+            shutil.copytree(src, os.path.join(ROOT, "dist", "mweditor", "plugins", pid),
+                            ignore=_skip_plugin_files, dirs_exist_ok=True)
+        print(f"Build complete: dist\\mweditor\\mweditor.exe - {APP_VERSION} build {build} "
+              f"TEST BUILD (plugins in dist\\mweditor\\plugins)")
+        return 0
+    # releases: the editor alone, each plugin a download of its own
+    out = os.path.join(ROOT, "release")
+    os.makedirs(out, exist_ok=True)
+    made = [make_zip(os.path.join(ROOT, "dist", "mweditor"), "",
+                     os.path.join(out, f"MWEditor-{APP_VERSION}.zip"))]
+    for pid, src in plugin_dirs():
+        meta = json.load(open(os.path.join(src, "plugin.json"), encoding="utf-8"))
+        name = f"MWE-Plugin-{_dashed(meta.get('name', pid))}-{_dashed(meta.get('version', '0'))}.zip"
+        made.append(make_zip(src, f"plugins/{pid}/", os.path.join(out, name),
+                             extra={f"plugins/{pid}/LICENSE.txt": os.path.join(ROOT, "LICENSE")}))
+    print(f"Build complete: {APP_VERSION} build {build}")
+    for path, files in made:
+        print(f"  release\\{os.path.basename(path)}  {files} files, "
+              f"{os.path.getsize(path) / 2 ** 20:.1f} MB")
     return 0
+
+
+def plugin_dirs():
+    """(id, folder) of every plugin in plugins/ (a folder with a plugin.json)."""
+    root = os.path.join(ROOT, "plugins")
+    if not os.path.isdir(root):
+        return []
+    return [(d, os.path.join(root, d)) for d in sorted(os.listdir(root))
+            if os.path.isfile(os.path.join(root, d, "plugin.json"))]
+
+
+def _skip_plugin_files(folder, names):
+    # no __pycache__; no cache folder: data read from the user's own game files (e.g. the
+    # Corris model) must not be shipped
+    return [n for n in names if n in ("__pycache__", "cache")]
+
+
+def _dashed(text):
+    return "-".join(str(text).split())
+
+
+def make_zip(src, prefix, path, extra=None):
+    """Zip the folder src (its files under prefix) plus extra {name in zip: file}; -> (path, files)."""
+    n = 0
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+        for d, dirs, files in os.walk(src):
+            dirs[:] = [x for x in dirs if x not in _skip_plugin_files(d, dirs)]
+            for f in files:
+                if f == "mwe.ini":           # the user's settings never ship
+                    continue
+                full = os.path.join(d, f)
+                z.write(full, prefix + os.path.relpath(full, src).replace(os.sep, "/"))
+                n += 1
+        for name, full in (extra or {}).items():
+            z.write(full, name)
+            n += 1
+    return path, n
 
 
 if __name__ == "__main__":
