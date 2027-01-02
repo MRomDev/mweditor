@@ -5,6 +5,7 @@ from PyQt5.QtWidgets import (
     QPushButton, QHeaderView, QInputDialog, QMessageBox, QActionGroup
 )
 import os
+import sys
 from PyQt5.QtCore import Qt
 from PyQt5.QtGui import QColor, QIcon, QPainter, QPixmap
 from ui.themes import DARK_THEME, LIGHT_THEME
@@ -61,6 +62,13 @@ class MainWindow(QMainWindow):
         self.carpartsfilename = ""
         self.itemsfilename = ""
 
+        # Game cache (data read from the game files for 3D views); before plugins: they use it
+        from ui.game_cache_ui import CacheBuilder
+        self.game_cache = CacheBuilder(self)
+        # Part Preview panel (the selected part in 3D, from the game cache)
+        from ui.part_preview import PartPreview
+        self.part_preview = PartPreview(self, self.part_preview_action)
+
         # Plugins (folder "plugins" next to the editor)
         from ui.plugin_manager import PluginManager
         self.plugin_manager = PluginManager(self, self.data_group.config_manager)
@@ -71,6 +79,11 @@ class MainWindow(QMainWindow):
         if self.update_action.isChecked():
             from PyQt5.QtCore import QTimer
             QTimer.singleShot(2000, lambda: self.check_for_updates(manual=False))
+
+        # read the game files in the background once they changed (a game update) or were never
+        # read, so a 3D view opens at once; a fresh cache costs only a look at the file dates
+        from PyQt5.QtCore import QTimer as _QTimer
+        _QTimer.singleShot(4000, lambda: self.game_cache.ensure(quiet=True))
 
     def init_ui(self):
         """Initialize the User Interface"""
@@ -90,15 +103,27 @@ class MainWindow(QMainWindow):
         central_widget = QWidget()
         self.setCentralWidget(central_widget)
 
-        # Main layout
+        # Main layout: list | entries, split by a handle the user can drag (remembered)
+        from PyQt5.QtWidgets import QSplitter
         main_layout = QHBoxLayout()
+        main_layout.setContentsMargins(6, 6, 6, 0)
         central_widget.setLayout(main_layout)
+        self.main_splitter = QSplitter(Qt.Horizontal)
+        self.main_splitter.setChildrenCollapsible(False)
+        self.main_splitter.setHandleWidth(7)
+        # the themes do not style splitters: Qt's default handle is a bright bar on the dark theme
+        self.main_splitter.setStyleSheet("QSplitter::handle { background: transparent; }")
+        main_layout.addWidget(self.main_splitter)
 
         # Left panel - object list
-        left_panel = QVBoxLayout()
+        left_widget = QWidget()
+        left_panel = QVBoxLayout(left_widget)
+        left_panel.setContentsMargins(0, 0, 0, 0)
 
-        self.object_list = QListWidget()
-        self.object_list.setMinimumWidth(330)  # 189 DLU * 1.75
+        # a part kind with its instances under it (ui/entry_tree.py)
+        from ui.entry_tree import EntryTree
+        self.object_list = EntryTree()
+        self.object_list.setMinimumWidth(220)
         self.object_list.itemSelectionChanged.connect(self.on_item_changed)
         left_panel.addWidget(self.object_list)
 
@@ -115,10 +140,12 @@ class MainWindow(QMainWindow):
         
         left_panel.addLayout(filter_layout)
 
-        main_layout.addLayout(left_panel, 1)
+        self.main_splitter.addWidget(left_widget)
 
         # Right panel - entry details
-        right_panel = QVBoxLayout()
+        right_widget = QWidget()
+        right_panel = QVBoxLayout(right_widget)
+        right_panel.setContentsMargins(0, 0, 0, 0)
 
         right_panel.addWidget(QLabel("Entries:"))
 
@@ -133,12 +160,19 @@ class MainWindow(QMainWindow):
         header = self.entries_table.horizontalHeader()
         header.setSectionResizeMode(VALUE_COL, QHeaderView.Stretch)
         header.setSectionResizeMode(INFO_COL, QHeaderView.Interactive)
-        header.setSectionResizeMode(KEY_COL, QHeaderView.ResizeToContents)
-        self.entries_table.setColumnWidth(INFO_COL, 260)
+        # Key: fitted to the keys shown, at most KEY_COL_MAX (long keys are elided, full in
+        # the tooltip), so it no longer takes the width from Value and Info
+        header.setSectionResizeMode(KEY_COL, QHeaderView.Interactive)
+        self.entries_table.setColumnWidth(INFO_COL, 240)
+        self.entries_table.setColumnWidth(KEY_COL, 300)
+        self.entries_table.setMinimumWidth(420)
         
         right_panel.addWidget(self.entries_table)
 
-        main_layout.addLayout(right_panel, 2)
+        self.main_splitter.addWidget(right_widget)
+        self.main_splitter.setStretchFactor(0, 1)
+        self.main_splitter.setStretchFactor(1, 3)
+        self._restore_layout()
 
         # Status bar (bottom)
         self.statusBar().showMessage("Ready")
@@ -146,6 +180,52 @@ class MainWindow(QMainWindow):
         # Apply theme from config (default to Dark)
         current_theme = self.data_group.config_manager.get_setting("theme", "Dark")
         self.apply_theme(current_theme)
+
+    # ------------------------------------------------------------------ window layout
+    KEY_COL_MAX = 360
+
+    def _restore_layout(self):
+        """Window size and position, the list/entries split and the side panels as the user
+        left them; the first time 1320 x 660 (at most 95 % of the screen), centred."""
+        from PyQt5.QtCore import QByteArray
+        cfg = self.data_group.config_manager
+        self.setMinimumSize(760, 420)
+        geo = cfg.get_setting("window_geometry", "")
+        if not (geo and self.restoreGeometry(QByteArray.fromBase64(geo.encode("ascii")))):
+            screen = self.screen().availableGeometry() if hasattr(self, "screen") else None
+            if screen is None:
+                from PyQt5.QtWidgets import QApplication
+                screen = QApplication.primaryScreen().availableGeometry()
+            w = min(1320, int(screen.width() * 0.95))
+            h = min(660, int(screen.height() * 0.95))
+            self.resize(max(w, 760), max(h, 420))
+            self.move(screen.x() + (screen.width() - self.width()) // 2,
+                      screen.y() + (screen.height() - self.height()) // 2)
+        split = cfg.get_setting("window_splitter", "")
+        if not (split and self.main_splitter.restoreState(QByteArray.fromBase64(split.encode("ascii")))):
+            self.main_splitter.setSizes([270, 790])
+        self._saved_state = cfg.get_setting("window_state", "")
+        if self._saved_state:
+            self.restoreState(QByteArray.fromBase64(self._saved_state.encode("ascii")))
+
+    def save_layout(self):
+        cfg = self.data_group.config_manager
+        cfg.set_setting("window_geometry", bytes(self.saveGeometry().toBase64()).decode("ascii"))
+        cfg.set_setting("window_state", bytes(self.saveState().toBase64()).decode("ascii"))
+        cfg.set_setting("window_splitter", bytes(self.main_splitter.saveState().toBase64()).decode("ascii"))
+
+    def closeEvent(self, event):
+        try:
+            self.save_layout()
+        except Exception:
+            import traceback
+            traceback.print_exc()
+        super().closeEvent(event)
+
+    def _fit_key_column(self):
+        t = self.entries_table
+        t.resizeColumnToContents(KEY_COL)
+        t.setColumnWidth(KEY_COL, min(t.columnWidth(KEY_COL), self.KEY_COL_MAX))
 
     def create_menu(self):
         """Create menu"""
@@ -201,6 +281,10 @@ class MainWindow(QMainWindow):
 
         # Tools Menu
         tools_menu = menubar.addMenu("Tools")
+        self.part_preview_action = QAction("Part Preview", self, checkable=True)
+        self.part_preview_action.setStatusTip("The selected car part in 3D in a side panel, with its paint colour")
+        tools_menu.addAction(self.part_preview_action)
+        tools_menu.addSeparator()
 
         # Submenu: Parts & Maintenance
         parts_menu = tools_menu.addMenu("Parts & Maintenance")
@@ -273,6 +357,14 @@ class MainWindow(QMainWindow):
         self.compare_action.setEnabled(False)
         tools_menu.addAction(self.compare_action)
 
+        from ui.version import TEST_BUILD
+        if TEST_BUILD or not getattr(sys, "frozen", False):
+            # developer tool: the list as text, to see what does not group
+            export = QAction("Export Entry List (dev)...", self)
+            export.setStatusTip("The entries list as a text file: kinds, instances, rows of their own, suspects")
+            export.triggered.connect(self.export_entry_list)
+            tools_menu.addAction(export)
+
         self.issue_action = QAction("Car Diagnostics", self)
         self.issue_action.setStatusTip(
             "Will the Corris start, and why not; also values in the open files the game would not expect")
@@ -301,6 +393,12 @@ class MainWindow(QMainWindow):
         self.game_folder_action.triggered.connect(self.choose_game_folder)
         options_menu.addAction(self.game_folder_action)
         self._update_game_folder_action()
+        game_cache_action = QAction("Game Cache...", self)
+        game_cache_action.setStatusTip("Data read from your game files for the 3D views: state, rebuild, delete")
+        game_cache_action.triggered.connect(self.show_game_cache)
+        options_menu.addAction(game_cache_action)
+        from ui import three_d
+        self.three_d_action = three_d.build_menu(self, options_menu)
 
         options_menu.addSeparator()
         self.update_action = self._option_action(
@@ -358,7 +456,6 @@ class MainWindow(QMainWindow):
         help_menu.addAction(about_action)
 
         # Debug Menu
-        import sys
         if "--debug" in sys.argv or "-d" in sys.argv or "debug" in sys.argv:
             debug_menu = menubar.addMenu("Debug")
             dump_action = QAction("Dump Unpacked Data", self)
@@ -605,7 +702,6 @@ class MainWindow(QMainWindow):
 
     def report_error(self, title, message, exc=None):
         """Show an error instead of swallowing it: message, the exception, details on demand."""
-        import sys
         import traceback
         details = "".join(traceback.format_exception(type(exc), exc, exc.__traceback__)) if exc else ""
         if details:
@@ -654,6 +750,25 @@ class MainWindow(QMainWindow):
         if getattr(self, "plugin_manager", None):
             self.plugin_manager.update_requirements()
         self.statusBar().showMessage(f"Game folder: {folder}")
+        if getattr(self, "game_cache", None):
+            self.game_cache.ensure()
+
+    def set_3d_enabled(self, on):
+        """Options > 3D > Enable 3D Views: off frees the Part Preview's OpenGL and keeps the
+        game cache from building the Corris model."""
+        from ui import three_d
+        cfg = self.data_group.config_manager
+        cfg.set_setting(three_d.ENABLED, "1" if on else "0")
+        if getattr(self, "part_preview", None):
+            self.part_preview.set_3d(on)
+        if on and getattr(self, "game_cache", None):
+            self.game_cache.ensure(quiet=True)
+        self.statusBar().showMessage("3D views on" if on else "3D views off: no OpenGL is used", 5000)
+
+    def show_game_cache(self):
+        """Options > Game Cache...: what is read from the game files, rebuild, delete."""
+        from ui.game_cache_ui import GameCacheDialog
+        GameCacheDialog(self, self.game_cache).exec_()
 
     def open_in_explorer(self):
         paths = list(self.file_paths.values()) if getattr(self, "file_paths", None) else []
@@ -744,15 +859,43 @@ class MainWindow(QMainWindow):
                 "key": data,
                 "entries": [data]
             }
-        # Add to list
-        sorted_keys = sorted(self.dataNavigator.keys(), key=lambda s: s.lower())
-        for key in sorted_keys:
-            if self.filter_input.lower() in key.lower():
-                self.object_list.addItem(key)
-            else:
-                for entry in self.dataNavigator[key]["entries"]:
-                    if self.filter_input.lower() in entry.lower() or self.filter_input.lower() in self.translate_vin(entry).lower():
-                        self.object_list.addItem(entry)
+        # Add to the list: part kinds with their instances under them (ui/entry_tree.py)
+        from ui.entry_tree import attach_params, build_groups
+        attach_params(self.dataNavigator)
+        f = self.filter_input.lower()
+
+        def entry_hits(name):
+            return [e for e in self.dataNavigator[name]["entries"]
+                    if f in e.lower() or f in self.translate_vin(e).lower()]
+        data = self.current_view_data
+        groups = build_groups({n: v["key"] for n, v in self.dataNavigator.items()},
+                              is_kind=lambda k: (data.get(k) or {}).get("type") == "INT")
+        for name, instances in groups:
+            if f in name.lower():
+                self.object_list.add_group(name, instances)
+                continue
+            kids = [c for c in instances if f in c.lower()]
+            if kids:
+                self.object_list.add_group(name, kids, expanded=True)
+                continue
+            # no name matches: single values whose key or name matches, as rows of their own
+            for n in [name] + instances:
+                for entry in entry_hits(n):
+                    self.object_list.addItem(entry)
+
+    def export_entry_list(self):
+        """Tools > Export Entry List (dev): the list as shown (the search applies) as text."""
+        if not getattr(self, "dataNavigator", None):
+            QMessageBox.information(self, "Export Entry List", "Open a save first.")
+            return
+        from PyQt5.QtWidgets import QFileDialog
+        from ui.entry_tree import export_text
+        path, _ = QFileDialog.getSaveFileName(self, "Export Entry List", "mwe_entry_list.txt", "Text (*.txt)")
+        if not path:
+            return
+        with open(path, "w", encoding="utf-8", newline="\n") as f:
+            f.write(export_text(self.object_list, self.dataNavigator, self.current_view_data))
+        self.statusBar().showMessage(f"Entry list saved to {path}")
     def show_teleport_dialog(self):
         """Show teleport dialog"""
         dialog = TeleportDialog(self)
@@ -1101,7 +1244,8 @@ class MainWindow(QMainWindow):
             entries = []
             if current_text not in self.dataNavigator:
                 if current_text not in self.current_view_data.keys():
-                    # print("Item not found")
+                    # a kind row made up for variants without a counter: nothing to show
+                    self.entries_table.setRowCount(0)
                     return
                 else:
                     entries = [current_text]
@@ -1145,7 +1289,9 @@ class MainWindow(QMainWindow):
                 key_item.setFlags(key_item.flags() ^ Qt.ItemIsEditable)
                 # Store the raw key in UserRole for easy retrieval
                 key_item.setData(Qt.UserRole, key)
+                key_item.setToolTip(key_text)
                 self.entries_table.setItem(row, KEY_COL, key_item)
+            self._fit_key_column()
 
         except Exception as e:
             # runs on every click in the list: status bar + console, no pop-up
@@ -1380,5 +1526,7 @@ class MainWindow(QMainWindow):
         if hasattr(self, 'dark_theme_action') and hasattr(self, 'light_theme_action'):
             self.dark_theme_action.setChecked(theme_name == "Dark")
             self.light_theme_action.setChecked(theme_name == "Light")
+        if getattr(self, "part_preview", None):
+            self.part_preview.theme_changed()
         if getattr(self, "plugin_manager", None):
             self.plugin_manager.theme_changed(theme_name)

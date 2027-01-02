@@ -96,16 +96,46 @@ def _installed(v):
     return "Not installed" if n <= 0 else "Installed"
 
 
-def _paint_type(v):
-    n = _num(v)
-    if n is None:
+# PT of a body part: index into the game's PaintMaterials list (level2, object PaintMaterials,
+# list "PaintMaterials"; material names CAR_PAINT_RUSTY, _OVERSPRAY, _NEW, ...)
+BODY_PAINTS = ["Rusty", "Overspray", "New paint", "Metallic", "Matte", "Decal", "HOT 1", "HOT 2",
+               "GT 1", "GT 2", "HOT 1 (new)", "HOT 2 (new)", "GT 1 (new)", "GT 2 (new)"]
+# PT of a rim: index into the list "Rims" (FSM Paint on every rim; RIM_PAINT_RUSTY, _REGULAR, ...)
+RIM_PAINTS = ["Rusty", "Painted", "Polished", "Matte"]
+# TT of a rim: index into TireDB "Materials" (FSM Use); 0 = the bare rim
+TIRE_TYPES = ["No tyre", "Studded (standard)", "Gobra", "Studded (rally)", "Summer (new)",
+              "Summer (old)", "Studded (Nuijapoika)", "Whitewall"]
+# TS of a rim: index into the TireDB list of its inches (models TireSize_175-82-13, ...)
+TIRE_SIZES = {"13": ["175/82 R13", "175/70 R13"], "14": ["175/75 R14", "175/60 R14"],
+              "15": ["175/65 R15", "175/50 R15"]}
+
+
+def _named(names, what):
+    def rule(v):
+        n = _num(v)
+        if n is None:
+            return None
+        n = int(n)
+        return names[n] if 0 <= n < len(names) else f"Unknown {what} ({n})"
+    return rule
+
+
+_paint_type = _named(BODY_PAINTS, "paint")
+
+
+def _rim_rule(group_key, suffix):
+    """Rules of the rim values (RIM13STEELa01PT, ...TT, ...TS), or None for other parts."""
+    g = (group_key or "").upper()
+    if not g.startswith("RIM"):
         return None
-    n = int(n)
-    if n in (0, 1):
-        return "Regular paint"
-    if n in (3, 4):
-        return "Matte paint"
-    return f"Special paint ({n})"
+    if suffix == "PT":
+        return _named(RIM_PAINTS, "rim finish")
+    if suffix == "TT":
+        return _named(TIRE_TYPES, "tyre")
+    if suffix == "TS":
+        sizes = TIRE_SIZES.get(g[3:5])
+        return _named(sizes, "tyre size") if sizes else None
+    return None
 
 
 def _toe(v):
@@ -296,7 +326,8 @@ def info(key, val_type, value, group_key=None, lookup=None):
         suffix = key[len(group_key):].upper() if group_key and key.lower().startswith(group_key.lower()) else ""
         if suffix:
             gid = process_vin_data(group_key)[0].lower()
-            rule = PER_PART.get(f"{gid}:{suffix}") or PART_SUFFIX.get(suffix)
+            rule = (PER_PART.get(f"{gid}:{suffix}") or _rim_rule(group_key, suffix)
+                    or PART_SUFFIX.get(suffix))
             if rule and val_type in ("INT", "FLOAT"):
                 text = rule(value)
                 if text:

@@ -46,11 +46,15 @@ def item_name(group):
     return _overrides.get(g) or names_data.ITEM_NAMES.get(g) or names_data.PART_NAMES.get(g)
 
 
+# suffixes names_data.py (generated) does not name: the rims' values (FSMs Paint, Data, Use)
+EXTRA_PARAM_NAMES = {"PC": "Paint Colour", "TT": "Tyre Type", "TS": "Tyre Size"}
+
+
 def param_name(group, suffix):
     """Name of a save-key suffix of a part: per-part name first, then the common one."""
     s = str(suffix).upper()
     return (names_data.PARAM_NAMES.get(f"{str(group).lower()}:{s}")
-            or names_data.PARAM_NAMES.get(s) or s)
+            or names_data.PARAM_NAMES.get(s) or EXTRA_PARAM_NAMES.get(s) or s)
 
 
 def param_of(key, group_key):
